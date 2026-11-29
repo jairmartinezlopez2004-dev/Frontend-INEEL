@@ -9,7 +9,7 @@
  * - Solo se muestra al Administrador (App.jsx y Sidebar.jsx ocultan la opción
  *   al Usuario Normal; además el backend rechaza con 401/403 a quien no lo sea).
  * - Lista los usuarios (GET /Users) y permite:
- *     · "Editar": correo, nombre, rol, estado activo/inactivo y tiempo de
+ *     · "Editar": nombre completo, nombre de usuario, correo, rol, estado activo/inactivo y tiempo de
  *       sesión (PUT /Users/{id}). La contraseña no se modifica por aquí, y
  *       la "baja" de un usuario se hace desmarcando "Activo".
  * - Las cuentas de SuperAdministrador solo las edita otro SuperAdministrador
@@ -29,6 +29,8 @@ import {
   validarEntero,
   validarNombreUsuario,
   normalizarNombreUsuario,
+  validarNombreCompleto,
+  NOMBRE_COMPLETO_MAX,
 } from '../../../utils/validaciones'
 import CampoFormulario from '../../common/CampoFormulario'
 import { claseControl } from '../../common/clasesFormulario'
@@ -40,7 +42,7 @@ import { BotonEditar } from '../../common/Botones'
 import CuentasPendientes from './CuentasPendientes'
 
 // Encabezados de la tabla (se mantienen en un arreglo para no repetir markup).
-const COLUMNAS = ['Nombre', 'Correo', 'Rol', 'Estado', 'Sesión (min)', '']
+const COLUMNAS = ['Nombre completo', 'Usuario', 'Correo', 'Rol', 'Estado', 'Sesión (min)', '']
 
 // Rango de tiempo de sesión que acepta el backend (minutos).
 const SESION_MIN = 1
@@ -52,7 +54,12 @@ const claveNombre = (v) => normalizarNombreUsuario(v).toLowerCase()
 // Reglas de cada campo del formulario de edición, en el orden en que aparecen
 // en pantalla. Las reglas del nombre de usuario (3 a 50, sin @) solo se exigen
 // si cambia, igual que en el backend, para poder editar cuentas antiguas.
-const validadoresUsuario = (nombreOriginal) => ({
+const validadoresUsuario = (nombreOriginal, completoOriginal) => ({
+  // Igual que en el backend: el largo mínimo solo se exige si el nombre completo cambia.
+  nombreCompleto: (v) =>
+    normalizarNombreUsuario(v) === normalizarNombreUsuario(completoOriginal)
+      ? validarTexto(v, { nombre: 'El nombre completo' })
+      : validarNombreCompleto(v),
   nombreUsuario: (v) =>
     claveNombre(v) === claveNombre(nombreOriginal)
       ? validarTexto(v, { nombre: 'El nombre de usuario' })
@@ -94,7 +101,11 @@ function FormularioUsuario({ usuario, onGuardado, onCancelar, esSuperAdmin }) {
   const [form, setForm] = useState({ ...usuario, tiempoSesion: String(usuario.tiempoSesion) })
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null) // Error devuelto por el WebService.
-  const { errorDe, ariaDe, validarAlEnviar } = useValidacion(form, validadoresUsuario(usuario.nombreUsuario), 'usuario')
+  const { errorDe, ariaDe, validarAlEnviar } = useValidacion(
+    form,
+    validadoresUsuario(usuario.nombreUsuario, usuario.nombreCompleto),
+    'usuario',
+  )
 
   // Genera un manejador onChange para el campo indicado (texto, select o checkbox).
   const actualizar = (campo) => (e) => {
@@ -122,6 +133,7 @@ function FormularioUsuario({ usuario, onGuardado, onCancelar, esSuperAdmin }) {
         ...form,
         correo: form.correo.trim(),
         nombreUsuario: normalizarNombreUsuario(form.nombreUsuario),
+        nombreCompleto: normalizarNombreUsuario(form.nombreCompleto),
         tiempoSesion: Number(form.tiempoSesion),
       }
       await actualizarUsuario(usuario.id, datos)
@@ -136,7 +148,7 @@ function FormularioUsuario({ usuario, onGuardado, onCancelar, esSuperAdmin }) {
     // noValidate desactiva los globos del navegador: se valida con validadoresUsuario.
     <form noValidate onSubmit={guardar} className="bg-slate-50 px-6 py-5">
       <h3 className="mb-4 text-xs font-semibold uppercase tracking-wide text-slate-800">
-        Editar usuario: {usuario.nombreUsuario}
+        Editar usuario: {usuario.nombreCompleto} ({usuario.nombreUsuario})
       </h3>
 
       {error && (
@@ -147,6 +159,10 @@ function FormularioUsuario({ usuario, onGuardado, onCancelar, esSuperAdmin }) {
 
       {/* <fieldset disabled> bloquea todos los controles mientras se guarda. */}
       <fieldset disabled={guardando} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <CampoFormulario id="usuario-nombreCompleto" etiqueta="Nombre completo" error={errorDe('nombreCompleto')}>
+          <input type="text" maxLength={NOMBRE_COMPLETO_MAX} {...propsDe('nombreCompleto')} />
+        </CampoFormulario>
+
         <CampoFormulario id="usuario-nombreUsuario" etiqueta="Nombre de usuario" error={errorDe('nombreUsuario')}>
           <input type="text" {...propsDe('nombreUsuario')} />
         </CampoFormulario>
@@ -238,6 +254,7 @@ export default function GestionUsuarios({ esSuperAdmin }) {
 
   // Buscador de la tabla: filtra por las columnas visibles (el estado por su texto).
   const filtro = useFiltroTabla(usuarios, (u) => [
+    u.nombreCompleto,
     u.nombreUsuario,
     u.correo,
     u.rol,
@@ -319,7 +336,7 @@ export default function GestionUsuarios({ esSuperAdmin }) {
           onCambio={filtro.setTexto}
           total={usuarios.length}
           visibles={filtro.filtradas.length}
-          placeholder="Buscar por nombre, correo, rol o estado…"
+          placeholder="Buscar por nombre, usuario, correo, rol o estado…"
         />
       )}
 
@@ -343,7 +360,8 @@ export default function GestionUsuarios({ esSuperAdmin }) {
             <tbody className="divide-y divide-slate-100">
               {filtro.filtradas.map((usuario) => (
                 <tr key={usuario.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 text-slate-900">{usuario.nombreUsuario}</td>
+                  <td className="px-4 py-3 text-slate-900">{usuario.nombreCompleto}</td>
+                  <td className="px-4 py-3 text-slate-700">{usuario.nombreUsuario}</td>
                   <td className="px-4 py-3 text-slate-700">{usuario.correo}</td>
                   <td className="px-4 py-3 text-slate-700">{usuario.rol}</td>
                   <td className="px-4 py-3">

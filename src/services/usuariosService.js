@@ -7,7 +7,7 @@
  *
  * Endpoints:
  *   GET  /Users         -> lista de todos los usuarios
- *   PUT  /Users/{id}    -> edición { correo, nombreUsuario, rol, edo, tiempoSesion }
+ *   PUT  /Users/{id}    -> edición { correo, nombreUsuario, nombreCompleto, rol, edo, tiempoSesion }
  *                          (no cambia la contraseña; la baja es con edo = false)
  *
  * El backend maneja el rol como número (enum TipoRol: 1 = Administrador,
@@ -36,6 +36,8 @@ function parsearUsuario(u) {
     id: u.idUsuario,
     correo: u.correo,
     nombreUsuario: u.nombreUsuario,
+    // Las cuentas creadas antes del campo nombreCompleto llegan con el nombre de usuario.
+    nombreCompleto: u.nombreCompleto || u.nombreUsuario,
     rol: NUMERO_A_ROL[u.rol] ?? u.rol,
     activo: u.edo,
     tiempoSesion: u.tiempoSesion,
@@ -44,7 +46,7 @@ function parsearUsuario(u) {
 
 /**
  * Lista todos los usuarios del sistema (sin contraseñas).
- * @returns {Promise<Array<{ id, correo, nombreUsuario, rol, activo, tiempoSesion }>>}
+ * @returns {Promise<Array<{ id, correo, nombreUsuario, nombreCompleto, rol, activo, tiempoSesion }>>}
  */
 export async function listarUsuarios({ signal } = {}) {
   const usuarios = await apiGet(RUTA, { signal })
@@ -54,13 +56,14 @@ export async function listarUsuarios({ signal } = {}) {
 /**
  * Actualiza un usuario existente (no modifica la contraseña).
  * @param {number} id
- * @param {{ correo: string, nombreUsuario: string, rol: 'SuperAdministrador'|'Administrador'|'Usuario', activo: boolean, tiempoSesion: number }} datos
+ * @param {{ correo: string, nombreUsuario: string, nombreCompleto: string, rol: 'SuperAdministrador'|'Administrador'|'Usuario', activo: boolean, tiempoSesion: number }} datos
  * @returns {Promise<object>} Usuario actualizado (misma forma que listarUsuarios).
  */
-export async function actualizarUsuario(id, { correo, nombreUsuario, rol, activo, tiempoSesion }) {
+export async function actualizarUsuario(id, { correo, nombreUsuario, nombreCompleto, rol, activo, tiempoSesion }) {
   const actualizado = await apiPut(`${RUTA}/${id}`, {
     correo,
     nombreUsuario,
+    nombreCompleto,
     rol: ROL_A_NUMERO[rol],
     edo: activo,
     tiempoSesion,
