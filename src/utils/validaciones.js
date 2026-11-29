@@ -111,6 +111,21 @@ export function validarNombreUsuario(valor) {
   return null
 }
 
+// Nombre completo (nombre y apellidos): va aparte del nombre de usuario, no
+// sirve para iniciar sesión y se puede repetir. De 3 a 100 caracteres, igual
+// que NombreCompletoPolicy.cs; se guarda sin espacios de más.
+export const NOMBRE_COMPLETO_MIN = 3
+export const NOMBRE_COMPLETO_MAX = 100
+
+/** Nombre completo obligatorio: 3 a 100 caracteres (se ignoran los espacios de más). */
+export function validarNombreCompleto(valor) {
+  return validarTexto(normalizarNombreUsuario(valor), {
+    nombre: 'El nombre completo',
+    minimo: NOMBRE_COMPLETO_MIN,
+    maximo: NOMBRE_COMPLETO_MAX,
+  })
+}
+
 /** Dirección IPv4 obligatoria: cuatro números de 0 a 255 separados por punto. */
 export function validarIP(valor) {
   const ip = String(valor).trim()

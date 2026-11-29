@@ -38,7 +38,7 @@ export default function CuentasPendientes({ usuarios, puedeEditar, onActivada })
     setError(null)
     try {
       await actualizarUsuario(usuario.id, { ...usuario, activo: true })
-      onActivada(`Cuenta de ${usuario.nombreUsuario} activada. Ya puede iniciar sesión.`)
+      onActivada(`Cuenta de ${usuario.nombreCompleto} activada. Ya puede iniciar sesión.`)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -83,9 +83,9 @@ export default function CuentasPendientes({ usuarios, puedeEditar, onActivada })
             className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5"
           >
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-slate-900">{usuario.nombreUsuario}</p>
+              <p className="truncate text-sm font-medium text-slate-900">{usuario.nombreCompleto}</p>
               <p className="truncate text-xs text-slate-600">
-                {usuario.correo} · {usuario.rol}
+                {usuario.nombreUsuario} · {usuario.correo} · {usuario.rol}
               </p>
             </div>
             {puedeEditar(usuario) ? (
@@ -93,7 +93,7 @@ export default function CuentasPendientes({ usuarios, puedeEditar, onActivada })
                 Icono={UserCheck}
                 onClick={() => activar(usuario)}
                 disabled={activandoId !== null}
-                aria-label={`Activar la cuenta de ${usuario.nombreUsuario}`}
+                aria-label={`Activar la cuenta de ${usuario.nombreCompleto}`}
               >
                 {activandoId === usuario.id ? 'Activando…' : 'Activar'}
               </BotonSecundario>

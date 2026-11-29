@@ -4,8 +4,8 @@
  * Formulario "Crear cuenta" de la pantalla de acceso.
  *
  * Rol en el sistema:
- * Lo muestra Login.jsx al pulsar "Regístrate". Envía nombre, correo y
- * contraseña al WebService (POST /Auth/register) mediante authService.js. El
+ * Lo muestra Login.jsx al pulsar "Regístrate". Envía nombre completo, nombre
+ * de usuario, correo y contraseña al WebService (POST /Auth/register) mediante authService.js. El
  * backend siempre crea la cuenta con rol Usuario, inactiva y sin iniciar
  * sesión: un Administrador o SuperAdministrador debe activarla en Usuarios.
  * Al terminar se regresa al Login con el correo ya escrito y ese aviso.
@@ -18,6 +18,8 @@ import {
   validarNombreUsuario,
   normalizarNombreUsuario,
   NOMBRE_USUARIO_MAX,
+  validarNombreCompleto,
+  NOMBRE_COMPLETO_MAX,
   validarCorreo,
   validarContrasena,
   CONTRASENA_MAX,
@@ -31,10 +33,11 @@ import InputContrasena from '../common/InputContrasena';
 // las reglas de validarNombreUsuario (utils/validaciones.js).
 const CORREO_MAX = 50;
 
-const FORM_VACIO = { nombreUsuario: '', correo: '', contrasena: '', confirmacion: '' };
+const FORM_VACIO = { nombreCompleto: '', nombreUsuario: '', correo: '', contrasena: '', confirmacion: '' };
 
 // Reglas de cada campo, en el orden en que aparecen en pantalla.
 const validadoresPara = (contrasena) => ({
+  nombreCompleto: validarNombreCompleto,
   nombreUsuario: validarNombreUsuario,
   correo: (v) => validarCorreo(v) ?? validarTexto(v, { nombre: 'El correo', maximo: CORREO_MAX }),
   contrasena: validarContrasena,
@@ -75,6 +78,7 @@ export default function Registro({ onRegistrado, onCancelar }) {
     const correo = form.correo.trim();
     try {
       const respuesta = await registrarCuenta({
+        nombreCompleto: normalizarNombreUsuario(form.nombreCompleto),
         nombreUsuario: normalizarNombreUsuario(form.nombreUsuario),
         correo,
         contrasena: form.contrasena,
@@ -123,6 +127,12 @@ export default function Registro({ onRegistrado, onCancelar }) {
 
       {/* noValidate desactiva los globos del navegador: se valida con validadoresPara. */}
       <form noValidate onSubmit={handleSubmit} className="space-y-5">
+        {campo('nombreCompleto', 'Nombre completo', {
+          type: 'text',
+          maxLength: NOMBRE_COMPLETO_MAX,
+          autoComplete: 'name',
+          placeholder: 'Nombre y apellidos',
+        })}
         {campo(
           'nombreUsuario',
           'Nombre de usuario',
@@ -130,10 +140,10 @@ export default function Registro({ onRegistrado, onCancelar }) {
             type: 'text',
             maxLength: NOMBRE_USUARIO_MAX,
             autoComplete: 'username',
-            placeholder: 'Por ejemplo: Ana López',
+            placeholder: 'Por ejemplo: alopez',
           },
           <p className="text-xs text-gray-500">
-            También sirve para iniciar sesión. Puede tener espacios; no puede repetirse ni llevar @.
+            También sirve para iniciar sesión. No se repite y no lleva @.
           </p>,
         )}
         {campo('correo', 'Correo', {

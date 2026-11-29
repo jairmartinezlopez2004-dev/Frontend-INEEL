@@ -28,7 +28,10 @@ const ROL_IDS = {
 const CLAIMS = {
   id: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier',
   correo: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress',
+  // Nombre de usuario (con el que también se inicia sesión).
   nombre: 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name',
+  // Nombre completo de la persona (claim propio del backend).
+  nombreCompleto: 'nombreCompleto',
   rol: 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role',
 }
 
@@ -66,7 +69,8 @@ function obtenerIniciales(nombreCompleto) {
 /** Convierte el payload del JWT en el objeto de usuario que usa la UI. */
 function aUsuarioUI(payload) {
   const correo = payload[CLAIMS.correo] ?? ''
-  const nombreCompleto = payload[CLAIMS.nombre] || correo
+  // Se muestra el nombre completo; los tokens anteriores a ese claim usan el nombre de usuario.
+  const nombreCompleto = payload[CLAIMS.nombreCompleto] || payload[CLAIMS.nombre] || correo
   const [nombre = '', ...resto] = nombreCompleto.split(/\s+/)
   const rol = payload[CLAIMS.rol] ?? ''
 
@@ -101,12 +105,12 @@ export async function iniciarSesion(cuenta, contrasena) {
  * asigna el rol Usuario, la deja inactiva y no inicia sesión: la persona entra
  * con el Login cuando un Administrador o SuperAdministrador la activa.
  *
- * @param {{ nombreUsuario: string, correo: string, contrasena: string }} datos
+ * @param {{ nombreCompleto: string, nombreUsuario: string, correo: string, contrasena: string }} datos
  * @returns {Promise<object>} Respuesta del backend ({ mensaje, usuario }).
- * @throws {ApiError} Si el correo ya existe (409), los datos no son válidos (400) o no hay conexión.
+ * @throws {ApiError} Si el correo o el nombre de usuario ya existen (409), los datos no son válidos (400) o no hay conexión.
  */
-export function registrarCuenta({ nombreUsuario, correo, contrasena }) {
-  return apiPost('/Auth/register', { nombreUsuario, correo, contrasena })
+export function registrarCuenta({ nombreCompleto, nombreUsuario, correo, contrasena }) {
+  return apiPost('/Auth/register', { nombreCompleto, nombreUsuario, correo, contrasena })
 }
 
 /**
