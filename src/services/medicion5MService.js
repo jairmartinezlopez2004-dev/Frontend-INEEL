@@ -7,7 +7,7 @@
  *
  * Endpoints (cualquier usuario con sesión; todos de solo lectura):
  *   GET /Vars5M                     -> catálogo de variables { idVar5M, idUnidad, nombre, edo, fases }
- *   GET /Medicion5M/crudo           -> lecturas cada 5 min: { fecha, intervalo (0..287), valor }
+ *   GET /Medicion5M/crudo           -> lecturas cada 5 min: { fecha, intervalo (1..288), valor }
  *   GET /Medicion5M/promedio-hora   -> { fecha, hora (0..23), valorPromedio }
  *   GET /Medicion5M/promedio-dia    -> { fecha, valorPromedio }
  *   GET /Medicion5M/promedio-semana -> filas DIARIAS con { anio, semana, fecha, valorPromedio }
@@ -91,9 +91,13 @@ export const FASES = [
 const dosDigitos = (n) => String(n).padStart(2, '0')
 const tresDigitos = (n) => String(n).padStart(3, '0')
 
-/** "HH:MM" de un intervalo de 5 minutos (0 = 00:00, 287 = 23:55). */
+/**
+ * "HH:MM" de inicio de un intervalo de 5 minutos. En Medicion5M el intervalo
+ * va de 1 a 288: 1 = 00:00-00:05 (se muestra 00:00), 288 = 23:55-24:00
+ * (se muestra 23:55), igual que las vistas por hora del backend.
+ */
 export function horaDeIntervalo(intervalo) {
-  const minutos = intervalo * 5
+  const minutos = (intervalo - 1) * 5
   return `${dosDigitos(Math.floor(minutos / 60))}:${dosDigitos(minutos % 60)}`
 }
 
