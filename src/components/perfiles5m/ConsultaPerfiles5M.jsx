@@ -144,7 +144,7 @@ function CeldaLecturas({ serie, clave }) {
     texto = esperadas ? `${lecturas.toLocaleString('es-MX')}/${esperadas.toLocaleString('es-MX')}` : lecturas.toLocaleString('es-MX')
   return (
     <td
-      className={`whitespace-nowrap px-4 py-2 text-right font-mono ${incompleto ? 'font-semibold text-amber-700' : 'text-slate-500'}`}
+      className={`whitespace-nowrap px-4 py-2 text-center font-mono ${incompleto ? 'font-semibold text-amber-700' : 'text-slate-500'}`}
       title={sinDatos ? 'Periodo sin datos' : incompleto ? 'Periodo incompleto' : undefined}
     >
       {texto}
@@ -367,6 +367,8 @@ export default function ConsultaPerfiles5M() {
   // Columna "Lecturas": solo en energía, que se mide en una sola fase.
   // "Cada 5 minutos" no la lleva: cada punto es un solo registro.
   const conLecturas = conTotal && series.length === 1 && !buscarAgrupacion(agrupacion).sinLecturas
+  // Todas las columnas de la tabla van centradas y repartidas a lo ancho (lo pidió el usuario).
+  const alineacionValor = 'text-center'
 
   // Eventos registrados del medidor consultado dentro del rango de fechas, con
   // los periodos de la gráfica que abarca su día (vacío si no se puede ubicar).
@@ -706,11 +708,15 @@ export default function ConsultaPerfiles5M() {
               <table className="min-w-full divide-y divide-slate-200 text-sm">
                 <thead className="sticky top-0 bg-verde-50 border-b-2 border-verde-500">
                   <tr>
-                    <th scope="col" className={`${CLASE_TH} text-left`}>
+                    {/* Número de fila, para ver cuántos registros trajo la consulta. */}
+                    <th scope="col" className={`${CLASE_TH} w-16 text-center`}>
+                      #
+                    </th>
+                    <th scope="col" className={`${CLASE_TH} text-center`}>
                       Periodo
                     </th>
                     {series.map((s) => (
-                      <th key={s.id} scope="col" className={`${CLASE_TH} text-right`}>
+                      <th key={s.id} scope="col" className={`${CLASE_TH} ${alineacionValor}`}>
                         {variasFases ? (
                           <span className="inline-flex items-center gap-1.5">
                             <MuestraFase color={s.color} />
@@ -724,7 +730,7 @@ export default function ConsultaPerfiles5M() {
                     {conLecturas && (
                       <th
                         scope="col"
-                        className={`${CLASE_TH} text-right`}
+                        className={`${CLASE_TH} text-center`}
                         title="Lecturas de 5 minutos que forman el total del periodo"
                       >
                         Lecturas
@@ -733,11 +739,15 @@ export default function ConsultaPerfiles5M() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {periodosVisibles.map((p) => (
+                  {periodosVisibles.map((p, i) => (
                     <tr key={p.clave} className="hover:bg-slate-50">
-                      <td className="whitespace-nowrap px-4 py-2 font-mono text-slate-700">{p.etiqueta}</td>
+                      {/* Número dentro de toda la consulta, aunque la gráfica muestre solo una parte. */}
+                      <td className="whitespace-nowrap px-4 py-2 text-center font-mono tabular-nums text-slate-500">
+                        {(desde + i + 1).toLocaleString('es-MX')}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-2 text-center font-mono text-slate-700">{p.etiqueta}</td>
                       {series.map((s) => (
-                        <td key={s.id} className="whitespace-nowrap px-4 py-2 text-right font-mono text-slate-900">
+                        <td key={s.id} className={`whitespace-nowrap px-4 py-2 font-mono text-slate-900 ${alineacionValor}`}>
                           {formatoValor(s.valores.get(p.clave))}
                         </td>
                       ))}
