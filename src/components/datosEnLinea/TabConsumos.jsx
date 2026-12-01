@@ -42,9 +42,9 @@ const TAGS = PARAMETROS.flatMap((p) => COLUMNAS.map((c) => p.prefijo + c.sufijo)
 
 // Props:
 // - medidor: medidor seleccionado (se usan su id y su dirRed).
-// - usuarioLogueado: usuario autenticado (solo administradores pueden leer).
-function TabConsumos({ medidor, usuarioLogueado }) {
-  const lectura = useLecturaMedidor({ medidor, usuarioLogueado, grupo: 'consumos', tagsCatalogo: TAGS })
+// (Cualquier usuario con sesión puede leer el medidor: así lo permite la API.)
+function TabConsumos({ medidor }) {
+  const lectura = useLecturaMedidor({ medidor, grupo: 'consumos', tagsCatalogo: TAGS })
 
   return (
     // Contenedor con scroll propio para acomodar todos los parámetros de consumo.

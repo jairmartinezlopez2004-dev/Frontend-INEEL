@@ -6,8 +6,8 @@
  * voltaje-corriente, con presentación de instrumento de medición.
  *
  * Rol en el sistema:
- * - "Solicitar" (solo SuperAdministrador y Administrador, como las demás
- *   lecturas en línea) llama a POST /ConexionMedidor/fasores. Cada solicitud
+ * - "Solicitar" (cualquier usuario con sesión, como lo permite la API en todas
+ *   las lecturas en línea) llama a POST /ConexionMedidor/fasores. Cada solicitud
  *   hace una sola lectura y reemplaza la anterior (no hay lectura periódica
  *   ni botón para limpiar).
  * - El backend calcula los ángulos con P, PR y FP; V e I solo se muestran en
@@ -85,8 +85,6 @@ const GRUPOS = [
 // Cuadrante que calcula el backend (1..4) en números romanos.
 const ROMANOS = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' }
 
-// rolId del SuperAdministrador y del Administrador en la UI (authService.js).
-const ROLES_ADMINISTRADOR = [1, 2]
 
 // Estilos del mensaje de resultado según el estado de la lectura.
 const CLASES_ESTADO = {
@@ -256,9 +254,8 @@ function DiagramaFasorial({ fases }) {
 
 // Props:
 // - medidor: medidor seleccionado (se usan su id y su dirRed).
-// - usuarioLogueado: solo los administradores pueden leer el medidor.
-function TabFasores({ medidor, usuarioLogueado }) {
-  const esAdmin = ROLES_ADMINISTRADOR.includes(usuarioLogueado?.rolId)
+// (Cualquier usuario con sesión puede leer el medidor: así lo permite la API.)
+function TabFasores({ medidor }) {
   // Última lectura: null | { hora: Date, fases: { A, B, C } } (se limpia en cada Solicitar).
   const [lectura, setLectura] = useState(null)
   // estado: null | { tipo: 'enCurso' | 'exito' | 'aviso' | 'error', texto }
@@ -310,13 +307,9 @@ function TabFasores({ medidor, usuarioLogueado }) {
                   : 'Sin lectura. Pulse «Solicitar» para leer los fasores del medidor.'
               }
             />
-            {esAdmin ? (
-              <BotonPrimario Icono={Download} onClick={solicitar} disabled={leyendo || !medidor} className="px-6">
-                {leyendo ? 'Solicitando…' : 'Solicitar'}
-              </BotonPrimario>
-            ) : (
-              <p className="text-sm text-slate-500">Solo el Administrador puede solicitar lecturas al medidor.</p>
-            )}
+            <BotonPrimario Icono={Download} onClick={solicitar} disabled={leyendo || !medidor} className="px-6">
+              {leyendo ? 'Solicitando…' : 'Solicitar'}
+            </BotonPrimario>
           </div>
           {estado && (
             <div role="status" className={`rounded-md border p-3 text-sm ${CLASES_ESTADO[estado.tipo]}`}>

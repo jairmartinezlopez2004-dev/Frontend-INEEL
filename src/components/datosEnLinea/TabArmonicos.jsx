@@ -6,8 +6,8 @@
  * en una gráfica de barras (Gráfico).
  *
  * Rol en el sistema:
- * - "Solicitar" (solo SuperAdministrador y Administrador, como las demás
- *   lecturas en línea) llama a POST /ConexionMedidor/armonicos con la
+ * - "Solicitar" (cualquier usuario con sesión, como lo permite la API en todas
+ *   las lecturas en línea) llama a POST /ConexionMedidor/armonicos con la
  *   variable ("V" o "I") y las fases (IdGE 1..3) elegidas: el backend solo
  *   lee esos puntos (ARM_VA..ARM_VC o ARM_IA..ARM_IC).
  * - Los selectores Variable (Voltaje o Corriente) y Fase se aplican al pulsar
@@ -44,8 +44,6 @@ const VARIABLES = [
   { id: 'corriente', nombre: 'Corriente', tipo: 'I' },
 ]
 
-// rolId del SuperAdministrador y del Administrador en la UI (authService.js).
-const ROLES_ADMINISTRADOR = [1, 2]
 
 // Estilos del mensaje de resultado según el estado de la lectura.
 const CLASES_ESTADO = {
@@ -66,9 +64,8 @@ const claseBoton =
 
 // Props:
 // - medidor: medidor seleccionado (se usan su id y su dirRed).
-// - usuarioLogueado: solo los administradores pueden leer el medidor.
-function TabArmonicos({ medidor, usuarioLogueado }) {
-  const esAdmin = ROLES_ADMINISTRADOR.includes(usuarioLogueado?.rolId)
+// (Cualquier usuario con sesión puede leer el medidor: así lo permite la API.)
+function TabArmonicos({ medidor }) {
   const [variable, setVariable] = useState('voltaje')
   const [fase, setFase] = useState('todas')
   // Última lectura: null | { hora: Date, puntos: [...], variable, fase }
@@ -166,9 +163,7 @@ function TabArmonicos({ medidor, usuarioLogueado }) {
             <div role="status" className={`rounded-md border p-3 text-sm ${CLASES_ESTADO.aviso}`}>
               Se muestran {variableElegida.nombre.toLowerCase()}
               {faseMostrada === 'todas' ? ' de todas las fases' : ` de la fase ${faseMostrada}`} (última lectura).{' '}
-              {esAdmin
-                ? 'Pulse «Solicitar» para ver la nueva selección.'
-                : 'Un administrador debe solicitar una nueva lectura para ver la nueva selección.'}
+              Pulse «Solicitar» para ver la nueva selección.
             </div>
           )}
         </div>
@@ -200,14 +195,10 @@ function TabArmonicos({ medidor, usuarioLogueado }) {
             </label>
 
             <div className="flex flex-col gap-3 pt-2">
-              {esAdmin ? (
-                <button type="button" onClick={solicitar} disabled={leyendo || !medidor} className={claseBoton}>
-                  <Download className={`h-4 w-4 ${leyendo ? 'animate-pulse' : ''}`} aria-hidden="true" />
-                  {leyendo ? 'Solicitando…' : 'Solicitar'}
-                </button>
-              ) : (
-                <p className="text-sm text-slate-500">Solo el Administrador puede solicitar lecturas al medidor.</p>
-              )}
+              <button type="button" onClick={solicitar} disabled={leyendo || !medidor} className={claseBoton}>
+                <Download className={`h-4 w-4 ${leyendo ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                {leyendo ? 'Solicitando…' : 'Solicitar'}
+              </button>
               <button type="button" onClick={() => setVista('grafico')} disabled={!hayDatos} className={claseBoton}>
                 Graficar
               </button>

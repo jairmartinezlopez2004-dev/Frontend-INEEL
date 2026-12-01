@@ -27,7 +27,7 @@ const CLASES_ESTADO = {
 // - lectura: objeto que devuelve useLecturaMedidor.
 // - medidor: medidor seleccionado (sin medidor, el botón queda deshabilitado).
 export default function EncabezadoLectura({ Icono, titulo, lectura, medidor }) {
-  const { esAdmin, estado, leyendo, ultimaLectura, solicitar } = lectura
+  const { estado, leyendo, ultimaLectura, solicitar } = lectura
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -42,21 +42,16 @@ export default function EncabezadoLectura({ Icono, titulo, lectura, medidor }) {
           }
         />
 
-        {esAdmin ? (
-          <button
-            type="button"
-            onClick={solicitar}
-            disabled={leyendo || !medidor}
-            className="inline-flex transform cursor-pointer items-center gap-2 rounded-lg bg-azul-700 px-6 py-2.5 font-semibold text-white shadow-sm transition-all duration-200 hover:bg-azul-800 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Download className={`h-4 w-4 ${leyendo ? 'animate-pulse' : ''}`} aria-hidden="true" />
-            {leyendo ? 'Solicitando…' : 'Solicitar'}
-          </button>
-        ) : (
-          <p className="text-sm text-slate-500">
-            Solo el Administrador puede solicitar lecturas al medidor.
-          </p>
-        )}
+        {/* Cualquier usuario con sesión puede solicitar lecturas (así lo permite la API). */}
+        <button
+          type="button"
+          onClick={solicitar}
+          disabled={leyendo || !medidor}
+          className="inline-flex transform cursor-pointer items-center gap-2 rounded-lg bg-azul-700 px-6 py-2.5 font-semibold text-white shadow-sm transition-all duration-200 hover:bg-azul-800 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Download className={`h-4 w-4 ${leyendo ? 'animate-pulse' : ''}`} aria-hidden="true" />
+          {leyendo ? 'Solicitando…' : 'Solicitar'}
+        </button>
       </div>
 
       {estado && (

@@ -89,9 +89,9 @@ const TAGS = FILAS.flatMap((fila) => fila.medidas.filter(Boolean).map((medida) =
 
 // Props:
 // - medidor: medidor seleccionado (se usan su id y su dirRed).
-// - usuarioLogueado: usuario autenticado (solo administradores pueden leer).
-function TabValores5M({ medidor, usuarioLogueado }) {
-  const lectura = useLecturaMedidor({ medidor, usuarioLogueado, grupo: 'variables5min', tagsCatalogo: TAGS })
+// (Cualquier usuario con sesión puede leer el medidor: así lo permite la API.)
+function TabValores5M({ medidor }) {
+  const lectura = useLecturaMedidor({ medidor, grupo: 'variables5min', tagsCatalogo: TAGS })
 
   return (
     // Contenedor con scroll propio para acomodar todas las categorías de medidas.

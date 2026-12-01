@@ -18,9 +18,6 @@ import { useEffect, useRef, useState } from 'react'
 import { solicitarLecturaGrupo } from '../services/conexionMedidorService'
 import { formatoDirRed } from '../utils/direccionRed'
 
-// rolId del SuperAdministrador y del Administrador en la UI (authService.js).
-const ROLES_ADMINISTRADOR = [1, 2]
-
 /** Da formato al valor recibido: números con hasta 3 decimales; sin valor -> "—". */
 export function formatearValor(valor) {
   if (valor === null || valor === undefined || valor === '') return '—'
@@ -32,13 +29,11 @@ export function formatearValor(valor) {
 /**
  * @param {object} opciones
  * @param {object} opciones.medidor - Medidor seleccionado (se usan id y dirRed).
- * @param {object} opciones.usuarioLogueado - Solo los administradores pueden leer.
+ * (Cualquier usuario con sesión puede leer: el backend lo permite a todos los roles.)
  * @param {string} opciones.grupo - Clave de GRUPOS_LECTURA ('instantaneos', 'variables5min', 'consumos', 'calidadpotencia').
  * @param {string[]} opciones.tagsCatalogo - Tags que la pestaña ya sabe dónde pintar.
  */
-export function useLecturaMedidor({ medidor, usuarioLogueado, grupo, tagsCatalogo }) {
-  const esAdmin = ROLES_ADMINISTRADOR.includes(usuarioLogueado?.rolId)
-
+export function useLecturaMedidor({ medidor, grupo, tagsCatalogo }) {
   // Valores de la última lectura exitosa, indexados por tag en minúsculas.
   const [valoresPorTag, setValoresPorTag] = useState(() => new Map())
   // Puntos devueltos que no aparecen en el catálogo de la pestaña.
@@ -76,7 +71,6 @@ export function useLecturaMedidor({ medidor, usuarioLogueado, grupo, tagsCatalog
   }
 
   return {
-    esAdmin,
     estado,
     leyendo: estado?.tipo === 'enCurso',
     ultimaLectura,

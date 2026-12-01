@@ -76,9 +76,9 @@ function DataTile({ titulo, valor }) {
 
 // Props:
 // - medidor: medidor seleccionado (se usan su id y su dirRed).
-// - usuarioLogueado: usuario autenticado (solo administradores pueden leer).
-function TabCalidad({ medidor, usuarioLogueado }) {
-  const lectura = useLecturaMedidor({ medidor, usuarioLogueado, grupo: 'calidadpotencia', tagsCatalogo: TAGS })
+// (Cualquier usuario con sesión puede leer el medidor: así lo permite la API.)
+function TabCalidad({ medidor }) {
+  const lectura = useLecturaMedidor({ medidor, grupo: 'calidadpotencia', tagsCatalogo: TAGS })
 
   return (
     // Contenedor con scroll propio para acomodar todas las categorías de calidad.

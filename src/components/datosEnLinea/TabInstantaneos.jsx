@@ -91,7 +91,7 @@ const TAGS = FASES.flatMap((fase) => fase.medidas.filter(Boolean).map((medida) =
 
 // Props:
 // - medidor: medidor seleccionado (se usan su id y su dirRed).
-// - usuarioLogueado: usuario autenticado (solo administradores pueden leer).
+// (Cualquier usuario con sesión puede leer el medidor: así lo permite la API.)
 // Color de cada grupo (mismos de las gráficas: A azul, B naranja, C verde):
 // franja izquierda de la tarjeta y punto junto al título.
 const COLOR_GRUPO = {
@@ -101,8 +101,8 @@ const COLOR_GRUPO = {
 }
 const COLOR_NEUTRO = { borde: 'border-l-slate-400', punto: 'bg-slate-400' }
 
-function TabInstantaneos({ medidor, usuarioLogueado }) {
-  const lectura = useLecturaMedidor({ medidor, usuarioLogueado, grupo: 'instantaneos', tagsCatalogo: TAGS })
+function TabInstantaneos({ medidor }) {
+  const lectura = useLecturaMedidor({ medidor, grupo: 'instantaneos', tagsCatalogo: TAGS })
 
   return (
     // Contenedor con scroll propio para acomodar todas las secciones de fases.
