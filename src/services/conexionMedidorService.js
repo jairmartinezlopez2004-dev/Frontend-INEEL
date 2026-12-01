@@ -76,20 +76,20 @@ export const GRUPOS_LECTURA = {
  * conecta y llama al método de la DLL que corresponde al grupo.
  *
  *   POST /ConexionMedidor/<grupo>  { idMedidor }
- *     -> 200 { idMedidor, idGF, conectado: true, lecturaExitosa: true, mensaje,
- *              puntos: [{ idPunto, tag, dirCCEC, dirModbus, valor }] }
- *     -> 503 { idMedidor, idGF, conectado, lecturaExitosa: false, mensaje }
- *            no conectó, no leyó, no hay puntos activos o el puerto estuvo
- *            ocupado más de 30 s (conviene reintentar)
+ *     -> 200 [{ idGE, tag, descripcion, valor }]  solo los puntos leídos
+ *     -> 503 { mensaje }  no conectó, no leyó, no hay puntos activos o el
+ *            puerto estuvo ocupado más de 30 s (conviene reintentar)
  *     -> 404 { mensaje }  no existe el medidor
  *
- * `valor` es null cuando la DLL no devolvió valor para ese punto.
+ * `idGE` es el grupo eléctrico (en puntos por fase: 1 = A, 2 = B, 3 = C) y
+ * `valor` es null cuando la DLL no devolvió valor para ese punto. El 200 no
+ * trae mensaje, así que el de éxito lo pone el frontend.
  *
  * @param {keyof GRUPOS_LECTURA} grupo - 'instantaneos', 'variables5min', 'consumos' o 'calidadpotencia'.
  * @param {number} idMedidor - Identificador del medidor (MedidorQP.idMedidor).
  * @param {object} [opciones]
  * @param {AbortSignal} [opciones.signal] - Para cancelar si el usuario sale de la vista.
- * @returns {Promise<{ mensaje: string, puntos: Array<{ idPunto: number, tag: string, dirCCEC: number, dirModbus: number, valor: number|null }> }>}
+ * @returns {Promise<{ mensaje: string, puntos: Array<{ idGE: number, tag: string, descripcion: string, valor: number|null }> }>}
  * @throws {ApiError} Si no se pudo conectar o leer (503) o la petición falló.
  */
 export async function solicitarLecturaGrupo(grupo, idMedidor, { signal } = {}) {
@@ -100,52 +100,46 @@ export async function solicitarLecturaGrupo(grupo, idMedidor, { signal } = {}) {
     { signal },
   )
   return {
-    mensaje: respuesta?.mensaje || `Lectura de ${GRUPOS_LECTURA[grupo].descripcion} completada.`,
-    puntos: Array.isArray(respuesta?.puntos) ? respuesta.puntos : [],
+    mensaje: `Lectura de ${GRUPOS_LECTURA[grupo].descripcion} completada.`,
+    puntos: Array.isArray(respuesta) ? respuesta : [],
   }
 }
 
 /**
- * Pide al backend los armónicos del medidor: conecta y llama a SolArmonicos
- * de la DLL una vez por cada punto activo del grupo funcional 6 (ARM_VA,
- * ARM_VB, ARM_VC de voltaje y ARM_IA, ARM_IB, ARM_IC de corriente). Una sola
- * solicitud trae voltaje y corriente de las tres fases.
+ * Pide al backend solo los armónicos elegidos: una variable (voltaje o
+ * corriente) en las fases indicadas. El backend conecta y llama a
+ * SolArmonicos de la DLL por cada punto pedido (ARM_VA..ARM_VC o
+ * ARM_IA..ARM_IC).
  *
- *   POST /ConexionMedidor/armonicos  { idMedidor }
- *     -> 200 { idMedidor, idGF: 6, conectado: true, lecturaExitosa: true, mensaje,
- *              puntos: [{ fase, nombreFase, tipo: 'V'|'I', idPunto, tag,
- *                         dirCCEC, dirModbus, exitosa, valores: number[] }] }
- *     -> 503 lo mismo con lecturaExitosa: false: no conectó, no hay puntos, el
- *            puerto estuvo ocupado o algún punto falló (ese punto llega con
- *            exitosa: false y valores: [], los demás sí traen sus valores)
+ *   POST /ConexionMedidor/armonicos  { idMedidor, variable: 'V'|'I', fases: [1, 2, 3] }
+ *     -> 200 [{ idGE, tag, descripcion, valores: number[] }]  ordenado por idGE
+ *     -> 400 { mensaje }  variable o fases no válidas
+ *     -> 503 { mensaje }  no conectó, algún punto no devolvió valores, falta
+ *            el punto activo de alguna fase o el puerto estuvo ocupado
  *     -> 404 { mensaje }  no existe el medidor
  *
- * `puntos` llega ordenado por fase (A, B, C) y, en cada fase, voltaje antes
- * que corriente; `valores` conserva el orden en que la DLL los entrega.
+ * `idGE` es la fase (1 = A, 2 = B, 3 = C) y `valores` conserva el orden en
+ * que la DLL entrega los armónicos. Ya no hay lecturas parciales: si algo
+ * falla, el backend solo manda el mensaje.
  *
  * @param {number} idMedidor - Identificador del medidor (MedidorQP.idMedidor).
+ * @param {object} seleccion
+ * @param {'V'|'I'} seleccion.variable - Voltaje o corriente.
+ * @param {number[]} seleccion.fases - IdGE de las fases pedidas (1 = A, 2 = B, 3 = C).
  * @param {object} [opciones]
  * @param {AbortSignal} [opciones.signal] - Para cancelar si el usuario sale de la vista.
- * @returns {Promise<{ mensaje: string, completa: boolean, puntos: Array<object> }>}
- *   `completa` es false cuando el backend respondió 503 pero algún punto sí se
- *   leyó: se devuelven esos puntos junto con el mensaje de lo que falló.
- * @throws {ApiError} Si no se leyó ningún punto o la petición falló.
+ * @returns {Promise<{ mensaje: string, puntos: Array<{ idGE: number, tag: string, descripcion: string, valores: number[] }> }>}
+ * @throws {ApiError} Si no se pudo leer (400, 404, 503) o la petición falló.
  */
-export async function solicitarArmonicos(idMedidor, { signal } = {}) {
-  try {
-    const respuesta = await apiPost('/ConexionMedidor/armonicos', { idMedidor: Number(idMedidor) }, { signal })
-    return {
-      mensaje: respuesta?.mensaje || 'Lectura de armónicos completada.',
-      completa: true,
-      puntos: Array.isArray(respuesta?.puntos) ? respuesta.puntos : [],
-    }
-  } catch (err) {
-    // Lectura parcial: 503 con algunos puntos leídos. Se conservan esos puntos.
-    const puntos = err instanceof ApiError && Array.isArray(err.datos?.puntos) ? err.datos.puntos : []
-    if (err.httpStatus === 503 && puntos.some((p) => p.exitosa)) {
-      return { mensaje: err.datos?.mensaje || err.message, completa: false, puntos }
-    }
-    throw err
+export async function solicitarArmonicos(idMedidor, { variable, fases }, { signal } = {}) {
+  const respuesta = await apiPost(
+    '/ConexionMedidor/armonicos',
+    { idMedidor: Number(idMedidor), variable, fases },
+    { signal },
+  )
+  return {
+    mensaje: 'Lectura de armónicos completada.',
+    puntos: Array.isArray(respuesta) ? respuesta : [],
   }
 }
 

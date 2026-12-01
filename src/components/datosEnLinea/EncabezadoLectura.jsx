@@ -69,7 +69,7 @@ export default function EncabezadoLectura({ Icono, titulo, lectura, medidor }) {
 }
 
 // Props:
-// - puntos: lista `otrosPuntos` de useLecturaMedidor ({ idPunto, tag, valor }).
+// - puntos: lista `otrosPuntos` de useLecturaMedidor ({ idGE, tag, descripcion, valor }).
 export function OtrosPuntos({ puntos }) {
   if (puntos.length === 0) return null
   return (
@@ -80,7 +80,7 @@ export function OtrosPuntos({ puntos }) {
       <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
         {puntos.map((punto) => (
           <MonitorMedidaTile
-            key={punto.idPunto}
+            key={`${punto.idGE}-${punto.tag}`}
             titulo={punto.tag}
             valor={formatearValor(punto.valor)}
             unidad=""

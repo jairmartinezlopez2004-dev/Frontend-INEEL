@@ -7,16 +7,16 @@
  *
  * Rol en el sistema:
  * - "Solicitar" (solo SuperAdministrador y Administrador, como las demás
- *   lecturas en línea) llama a POST /ConexionMedidor/armonicos. Una sola
- *   lectura trae los 6 puntos del grupo funcional 6: ARM_VA, ARM_VB, ARM_VC
- *   (voltaje) y ARM_IA, ARM_IB, ARM_IC (corriente).
+ *   lecturas en línea) llama a POST /ConexionMedidor/armonicos con la
+ *   variable ("V" o "I") y las fases (IdGE 1..3) elegidas: el backend solo
+ *   lee esos puntos (ARM_VA..ARM_VC o ARM_IA..ARM_IC).
  * - Los selectores Variable (Voltaje o Corriente) y Fase se aplican al pulsar
  *   «Solicitar»: cambiarlos no modifica lo que está en pantalla, que sigue
  *   siendo la variable y fase de la última lectura (se avisa que hay que
  *   volver a solicitar para ver la nueva selección).
  * - Cada "Solicitar" limpia la lectura anterior antes de pedir la nueva.
- * - Si el backend lee unos puntos y otros no (503 parcial), se muestran los
- *   que sí llegaron y el mensaje indica cuáles fallaron.
+ * - Si algún punto falla, el backend responde 503 solo con el mensaje y no
+ *   se muestra ningún valor.
  * - Se muestran siempre los primeros 30 armónicos (A1..A30) de cada fase,
  *   tal como los entrega la DLL (A1 es el primero de la lista); si la DLL
  *   entrega menos, los que faltan aparecen como «—». La gráfica expresa cada
@@ -33,10 +33,11 @@ import TituloSeccion from '../common/TituloSeccion'
 // Se carga bajo demanda: ECharts solo se descarga al abrir el Gráfico.
 const GraficaArmonicos = lazy(() => import('./GraficaArmonicos'))
 
-// Mismos colores por fase que en Perfiles 5 Minutales.
-const FASES = FASES_5M.map(({ nombre, color }) => ({ id: nombre, color }))
+// Mismos colores por fase que en Perfiles 5 Minutales; idGE es el número de
+// fase que usa el backend (1 = A, 2 = B, 3 = C).
+const FASES = FASES_5M.map(({ id, nombre, color }) => ({ id: nombre, color, idGE: id }))
 
-// Variables de armónicos: el `tipo` es el que devuelve el backend por punto
+// Variables de armónicos: el `tipo` es el que se envía al backend
 // ("V" para ARM_V*, "I" para ARM_I*).
 const VARIABLES = [
   { id: 'voltaje', nombre: 'Voltaje', tipo: 'V' },
@@ -53,9 +54,6 @@ const CLASES_ESTADO = {
   aviso: 'border-amber-200 bg-amber-50 text-amber-800',
   error: 'border-red-200 bg-red-50 text-red-700',
 }
-
-/** Tipo del punto ("V" o "I"): el del backend o, si no viene, el de su tag. */
-const tipoDe = (punto) => punto.tipo ?? (/^ARM_V/i.test(punto.tag) ? 'V' : /^ARM_I/i.test(punto.tag) ? 'I' : null)
 
 // Armónicos que se muestran por fase: A1 (fundamental) .. A30.
 const NUM_ARMONICOS = 30
@@ -98,11 +96,15 @@ function TabArmonicos({ medidor, usuarioLogueado }) {
     // Limpia la lectura anterior antes de pedir la nueva.
     setLectura(null)
     const seleccion = { variable, fase }
+    const pedido = {
+      variable: VARIABLES.find((v) => v.id === variable).tipo,
+      fases: (fase === 'todas' ? FASES : FASES.filter((f) => f.id === fase)).map((f) => f.idGE),
+    }
     setEstado({ tipo: 'enCurso', texto: `Solicitando armónicos al medidor ${formatoDirRed(medidor.dirRed)}…` })
     try {
-      const { mensaje, completa, puntos } = await solicitarArmonicos(medidor.id, { signal: controlador.signal })
+      const { mensaje, puntos } = await solicitarArmonicos(medidor.id, pedido, { signal: controlador.signal })
       setLectura({ hora: new Date(), puntos, ...seleccion })
-      setEstado({ tipo: completa ? 'exito' : 'aviso', texto: mensaje })
+      setEstado({ tipo: 'exito', texto: mensaje })
     } catch (err) {
       if (err.name === 'AbortError') return
       setEstado({ tipo: 'error', texto: err.message })
@@ -116,11 +118,12 @@ function TabArmonicos({ medidor, usuarioLogueado }) {
   const variableElegida = VARIABLES.find((v) => v.id === variableMostrada)
   const fasesMostradas = faseMostrada === 'todas' ? FASES : FASES.filter((f) => f.id === faseMostrada)
 
-  // Punto de la variable elegida en cada fase mostrada (valores null si no llegó o falló).
+  // Punto de cada fase mostrada (la lectura ya trae solo la variable pedida);
+  // valores null si no llegó.
   const columnas = fasesMostradas.map((f) => {
-    const punto = lectura?.puntos.find((p) => p.nombreFase === f.id && tipoDe(p) === variableElegida.tipo)
+    const punto = lectura?.puntos.find((p) => p.idGE === f.idGE)
     // Solo los primeros 30 armónicos que entregó la DLL.
-    const valores = punto?.exitosa && punto.valores?.length ? punto.valores.slice(0, NUM_ARMONICOS) : null
+    const valores = punto?.valores?.length ? punto.valores.slice(0, NUM_ARMONICOS) : null
     return { ...f, punto, valores }
   })
   const conValores = columnas.filter((c) => c.valores)
