@@ -33,7 +33,8 @@
  * por mes (promedio de los promedios diarios).
  *
  * Variables de energía (kWh, kVARh): no se promedian. Sus agrupaciones son
- * las de AGRUPACIONES_ENERGIA: cada una usa su ruta de energía del backend
+ * las de AGRUPACIONES_ENERGIA: "Cada 5 minutos" muestra cada registro tal
+ * cual (ruta crudo, fase A) y los totales usan su ruta de energía del backend
  * (energia-hora, energia-dia, energia-semana, energia-mes, energia-anio), que
  * ya entrega la suma de los registros de 5 minutos del periodo y cuántos
  * registros entraron. La pantalla no suma ni promedia: si de 00:00 a 01:00
@@ -125,6 +126,14 @@ function agruparPromedio(filas, claveDe, etiquetaDe) {
   }))
 }
 
+// Lecturas cada 5 minutos (ruta crudo): una fila por intervalo de 5 minutos.
+const normalizarCrudo = (filas) =>
+  filas.map((f) => ({
+    clave: `${f.fecha} ${tresDigitos(f.intervalo)}`,
+    etiqueta: `${f.fecha} ${horaDeIntervalo(f.intervalo)}`,
+    valor: f.valor,
+  }))
+
 // Agrupaciones disponibles: ruta del endpoint y cómo normalizar sus filas a
 // { clave, etiqueta, valor }. La `clave` identifica el periodo y se ordena
 // como texto (dígitos con ceros a la izquierda), para empatar y ordenar los
@@ -136,12 +145,9 @@ export const AGRUPACIONES = [
     // tipoValor: qué es cada valor que se muestra (encabezados de la tabla y eje de la gráfica).
     tipoValor: 'Lectura',
     ruta: 'crudo',
-    normalizar: (filas) =>
-      filas.map((f) => ({
-        clave: `${f.fecha} ${tresDigitos(f.intervalo)}`,
-        etiqueta: `${f.fecha} ${horaDeIntervalo(f.intervalo)}`,
-        valor: f.valor,
-      })),
+    // cadaCincoMinutos: muchos puntos; la pantalla limita el rango a un mes.
+    cadaCincoMinutos: true,
+    normalizar: normalizarCrudo,
   },
   {
     id: 'hora',
@@ -216,10 +222,24 @@ const normalizarTotalPeriodo = (filas) =>
     esperadas: f.registrosEsperados,
   }))
 
-// Agrupaciones de las variables de energía: solo totales, todos calculados
-// por el backend (solo fase A). Sustituyen a AGRUPACIONES cuando la variable
-// elegida es de energía.
+// Agrupaciones de las variables de energía (solo fase A): cada registro de 5
+// minutos tal cual, o totales calculados por el backend. Sustituyen a
+// AGRUPACIONES cuando la variable elegida es de energía.
 export const AGRUPACIONES_ENERGIA = [
+  {
+    // Cada registro de 5 minutos tal cual llega de la base (la energía de ese
+    // intervalo), sin sumar. Usa la ruta crudo, que sí recibe fase: siempre la A.
+    id: 'energia5m',
+    nombre: 'Cada 5 minutos',
+    energia: true,
+    faseFija: 1,
+    cadaCincoMinutos: true,
+    // Cada punto es un solo registro: no lleva columna "Lecturas".
+    sinLecturas: true,
+    tipoValor: 'Lectura',
+    ruta: 'crudo',
+    normalizar: normalizarCrudo,
+  },
   {
     id: 'totalHora',
     nombre: 'Total por hora',
@@ -245,7 +265,8 @@ export const AGRUPACIONES_ENERGIA = [
 // Equivalencias para cambiar de agrupación al pasar de una variable normal a
 // una de energía (o al revés) sin perder el periodo que se tenía elegido.
 const EQUIVALENCIAS = {
-  crudo: 'totalHora',
+  crudo: 'energia5m',
+  energia5m: 'crudo',
   hora: 'totalHora',
   dia: 'totalDia',
   semana: 'totalSemana',
@@ -291,11 +312,13 @@ export async function consultarMedicion5M(
   { idMedidor, idVar5M, fase, fechaInicio, fechaFin, agrupacion },
   { signal } = {},
 ) {
-  const { ruta, normalizar, energia } = buscarAgrupacion(agrupacion)
-  // Las rutas de energía solo trabajan en fase A y por eso no reciben fase.
-  const url = energia
-    ? `${RUTA}/${ruta}?${new URLSearchParams({ idMedidor, idVar5M, fechaInicio, fechaFin })}`
-    : `${RUTA}/${ruta}?${new URLSearchParams({ idMedidor, idVar5M, fechaInicio, fechaFin, fase })}`
+  const { ruta, normalizar, energia, faseFija } = buscarAgrupacion(agrupacion)
+  // Las rutas de energía solo trabajan en fase A y por eso no reciben fase;
+  // "Cada 5 minutos" de energía usa la ruta crudo, que sí la pide: va fija la A.
+  const parametros = { idMedidor, idVar5M, fechaInicio, fechaFin }
+  if (faseFija) parametros.fase = faseFija
+  else if (!energia) parametros.fase = fase
+  const url = `${RUTA}/${ruta}?${new URLSearchParams(parametros)}`
   try {
     const filas = await apiGet(url, { signal })
     return { puntos: normalizar(filas ?? []), mensaje: null }
