@@ -67,8 +67,8 @@ const MAX_DIAS_CRUDO = 31
 const MIN_PERIODOS_VENTANA = 4
 
 // Caracteres de la clave del periodo que corresponden a la fecha del evento:
-// 10 = "yyyy-MM-dd", 7 = "yyyy-MM", 4 = "yyyy". Por semana no se puede ubicar
-// un evento porque la clave es "año-semana".
+// 10 = "yyyy-MM-dd", 7 = "yyyy-MM", 4 = "yyyy". Las semanas no están aquí: se
+// ubican con los días que abarca cada periodo (desde/hasta).
 const PREFIJO_FECHA = {
   crudo: 10,
   energia5m: 10,
@@ -85,7 +85,8 @@ const PREFIJO_FECHA = {
 /** Índices de los periodos que caen en la fecha yyyy-MM-dd (vacío si no se puede ubicar). */
 function indicesDeFecha(fecha, agrupacion, periodos) {
   const largo = PREFIJO_FECHA[agrupacion]
-  if (!largo) return []
+  // Semanas: el periodo cuyo rango de días incluye la fecha.
+  if (!largo) return periodos.flatMap((p, i) => (p.desde && p.desde <= fecha && fecha <= p.hasta ? [i] : []))
   const prefijo = fecha.slice(0, largo)
   return periodos.flatMap((p, i) => (p.clave.startsWith(prefijo) ? [i] : []))
 }
@@ -641,7 +642,8 @@ export default function ConsultaPerfiles5M() {
               </h3>
               <p className="mt-1 text-xs text-slate-500">
                 Eventos del medidor entre {resultado.filtros.fechaInicio} y {resultado.filtros.fechaFin}. Se
-                registran por día (sin hora), por eso en la gráfica se marca el día completo en rojo.
+                registran por día (sin hora): en el carril «Eventos» bajo la gráfica se marca el periodo que
+                incluye ese día (el día completo, la semana o el mes), con el número de eventos.
               </p>
             </div>
             {errorEventos && (
@@ -683,7 +685,7 @@ export default function ConsultaPerfiles5M() {
                             </button>
                           ) : (
                             <span className="text-xs text-slate-400">
-                              {agrupacion === 'semana' || agrupacion === 'totalSemana' ? 'No se ubica por semana' : 'Sin mediciones ese día'}
+                              {agrupacion === 'semana' || agrupacion === 'totalSemana' ? 'Sin mediciones esa semana' : 'Sin mediciones ese día'}
                             </span>
                           )}
                         </td>

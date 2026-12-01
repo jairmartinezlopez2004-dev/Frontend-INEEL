@@ -9,8 +9,9 @@
  * - Zoom con la rueda del mouse o con dos dedos en el celular, y un
  *   minimapa (barra deslizante) con la serie completa debajo de la gráfica.
  * - Leyenda que oculta o muestra cada fase (y la capa de eventos).
- * - Bandas rojas de los eventos registrados (`markArea`): una por tramo, con
- *   un distintivo que cuenta sus eventos; el detalle va en el tooltip.
+ * - Carril de eventos registrados debajo de la gráfica (`markArea` en una
+ *   rejilla aparte, mismo eje y zoom): un tramo rojo por periodo con el
+ *   número de eventos, sin tapar los datos; el detalle va en el tooltip.
  * - Barra de herramientas: acercar con recuadro, restaurar y guardar imagen.
  * - Reducción de puntos (`sampling: 'lttb'`) para dibujar miles de lecturas
  *   sin perder los picos.
@@ -55,6 +56,9 @@ const REJILLA = '#e2e8f0'
 // Colores de la capa de eventos (tonos red de Tailwind).
 const ROJO = '#dc2626'
 const ROJO_OSCURO = '#b91c1c'
+
+// Eventos que se listan en el tooltip; el resto se resume con "… y N más".
+const MAX_EVENTOS_TOOLTIP = 8
 
 /**
  * Agrupa los marcadores que cubren el mismo tramo (p. ej. varios eventos del
@@ -169,11 +173,15 @@ export default function GraficaECharts({
       }
     })
 
-    // Capa de eventos: una serie sin datos que solo lleva las bandas, para
-    // que la leyenda también pueda ocultarlas. En la banda va solo un
-    // distintivo con el número de eventos (los nombres completos se enciman);
-    // el detalle aparece en el tooltip y en la tabla de eventos.
+    // Carril de eventos: una franja delgada DEBAJO de la gráfica, con el mismo
+    // eje de tiempo, en vez de bandas encima de los datos (con agrupaciones
+    // grandes la banda abarcaba el periodo completo y tapaba las barras).
+    // Es una serie sin valores (null en cada periodo) en su propia rejilla,
+    // para que la leyenda pueda ocultarla y el tooltip responda también al
+    // pasar el mouse por el carril. Cada tramo lleva solo el número de
+    // eventos; el detalle va en el tooltip y en la tabla de eventos.
     const grupos = agruparMarcadores(marcadores)
+    const hayEventos = grupos.length > 0
     // Textos de eventos por índice de periodo, para el tooltip.
     const eventosPorPeriodo = new Map()
     for (const { inicio, fin, textos } of grupos) {
@@ -181,48 +189,69 @@ export default function GraficaECharts({
         eventosPorPeriodo.set(i, [...(eventosPorPeriodo.get(i) ?? []), ...textos])
       }
     }
-    if (grupos.length > 0) {
+    if (hayEventos) {
       series.push({
         name: 'Eventos',
         type: 'line',
-        data: [],
+        xAxisIndex: 1,
+        yAxisIndex: 1,
+        data: periodos.map(() => null),
+        showSymbol: false,
         itemStyle: { color: ROJO },
         markArea: {
           silent: true,
-          itemStyle: { color: 'rgba(220, 38, 38, 0.08)', borderColor: '#f87171', borderWidth: 1, borderType: 'dashed' },
+          itemStyle: { color: 'rgba(220, 38, 38, 0.14)', borderColor: ROJO, borderWidth: 1 },
           label: {
-            position: 'insideTop',
-            distance: 4,
+            position: 'inside',
             formatter: ({ name }) => `{badge|${name}}`,
             rich: {
               badge: {
                 color: '#ffffff',
                 backgroundColor: ROJO,
-                borderRadius: 9,
-                padding: [3, 6],
-                fontSize: 11,
+                borderRadius: 8,
+                padding: [2, 5],
+                fontSize: 10,
                 fontWeight: 'bold',
-                lineHeight: 12,
+                lineHeight: 11,
               },
             },
           },
           data: grupos.map((g) => [
-            { name: g.textos.length === 1 ? '1 evento' : `${g.textos.length} eventos`, xAxis: etiquetas[g.inicio] },
+            { name: String(g.textos.length), xAxis: etiquetas[g.inicio] },
             { xAxis: etiquetas[g.fin] },
           ]),
         },
       })
     }
 
+    // Eje X común a la gráfica y al carril (mismos periodos, mismo zoom).
+    const ejeX = {
+      type: 'category',
+      data: etiquetas,
+      boundaryGap: comoBarras,
+      axisLine: { lineStyle: { color: REJILLA } },
+      axisLabel: { color: TINTA_SUAVE },
+    }
+
     return {
       animation: false,
-      // `top` deja lugar a la barra de herramientas (íconos de 20 px + relleno).
-      grid: { left: 64, right: 24, top: 64, bottom: 72 },
+      // Gráfica arriba y, si hay eventos, el carril debajo; las etiquetas de
+      // fecha van bajo el carril. `top` deja lugar a la barra de herramientas.
+      grid: hayEventos
+        ? [
+            { left: 64, right: 24, top: 64, bottom: 122 },
+            { left: 64, right: 24, height: 22, bottom: 84 },
+          ]
+        : [{ left: 64, right: 24, top: 64, bottom: 72 }],
+      // La línea guía del mouse cruza la gráfica y el carril a la vez.
+      axisPointer: { link: [{ xAxisIndex: 'all' }] },
       legend: { top: 0, left: 0, textStyle: { color: TINTA }, icon: 'roundRect' },
       // Tooltip del eje: valores de cada fase y, si el periodo cae en una
       // banda, la lista de sus eventos.
       tooltip: {
         trigger: 'axis',
+        // El tooltip no se sale del recuadro de la gráfica.
+        confine: true,
         formatter: (params) => {
           const lineas = params
             .filter((p) => p.seriesName !== 'Eventos')
@@ -232,12 +261,19 @@ export default function GraficaECharts({
                 `<span>${p.marker}${escaparHtml(p.seriesName)}</span>` +
                 `<b>${p.value == null ? '—' : `${formatoValor(p.value)} ${escaparHtml(unidad)}`}</b></div>`,
             )
+          // Con agrupaciones grandes (semana, mes) puede haber decenas de
+          // eventos: se listan los primeros y se indica cuántos faltan.
           const eventos = eventosPorPeriodo.get(params[0]?.dataIndex) ?? []
+          const visibles = eventos.slice(0, MAX_EVENTOS_TOOLTIP)
+          const restantes = eventos.length - visibles.length
           const bloqueEventos =
             eventos.length > 0
               ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid ${REJILLA};color:${ROJO_OSCURO}">` +
-                `<b>Eventos registrados</b>` +
-                eventos.map((t) => `<div style="max-width:320px;white-space:normal">• ${escaparHtml(t)}</div>`).join('') +
+                `<b>${eventos.length === 1 ? '1 evento registrado' : `${eventos.length} eventos registrados`}</b>` +
+                visibles.map((t) => `<div style="max-width:320px;white-space:normal">• ${escaparHtml(t)}</div>`).join('') +
+                (restantes > 0
+                  ? `<div style="margin-top:4px;color:${TINTA_SUAVE}">… y ${restantes} más (ver la tabla de eventos)</div>`
+                  : '') +
                 `</div>`
               : ''
           return `<div style="margin-bottom:4px;color:${TINTA}">${escaparHtml(params[0]?.axisValueLabel ?? '')}</div>${lineas.join('')}${bloqueEventos}`
@@ -274,26 +310,50 @@ export default function GraficaECharts({
           saveAsImage: { title: 'Guardar imagen', name: 'perfil-5-minutal' },
         },
       },
-      xAxis: {
-        type: 'category',
-        data: etiquetas,
-        boundaryGap: comoBarras,
-        axisLine: { lineStyle: { color: REJILLA } },
-        axisLabel: { color: TINTA_SUAVE },
-      },
-      yAxis: {
-        type: 'value',
-        // En líneas la escala se ajusta a los datos; en barras arranca en cero.
-        scale: !comoBarras,
-        name: tipoValor ? `${tipoValor}${unidad ? ` (${unidad})` : ''}` : unidad,
-        nameTextStyle: { color: TINTA_SUAVE },
-        axisLabel: { color: TINTA_SUAVE, formatter: (v) => formatoValor(v) },
-        splitLine: { lineStyle: { color: REJILLA } },
-      },
+      // Con carril, las fechas se muestran solo bajo el carril.
+      xAxis: hayEventos
+        ? [
+            { ...ejeX, gridIndex: 0, axisLabel: { show: false }, axisTick: { show: false } },
+            { ...ejeX, gridIndex: 1, axisLine: { lineStyle: { color: '#cbd5e1' } } },
+          ]
+        : [ejeX],
+      yAxis: [
+        {
+          type: 'value',
+          // En líneas la escala se ajusta a los datos; en barras arranca en cero.
+          scale: !comoBarras,
+          name: tipoValor ? `${tipoValor}${unidad ? ` (${unidad})` : ''}` : unidad,
+          nameTextStyle: { color: TINTA_SUAVE },
+          axisLabel: { color: TINTA_SUAVE, formatter: (v) => formatoValor(v) },
+          splitLine: { lineStyle: { color: REJILLA } },
+        },
+        // Carril: sin escala, solo el rótulo "Eventos" a la izquierda.
+        ...(hayEventos
+          ? [
+              {
+                type: 'value',
+                gridIndex: 1,
+                min: 0,
+                max: 1,
+                axisLabel: { show: false },
+                axisTick: { show: false },
+                axisLine: { show: false },
+                splitLine: { show: false },
+                name: 'Eventos',
+                nameLocation: 'middle',
+                nameRotate: 0,
+                // Separación para que el rótulo no se encime con un distintivo en el primer periodo.
+                nameGap: 20,
+                nameTextStyle: { color: ROJO_OSCURO, fontSize: 11, fontWeight: 'bold', align: 'right' },
+              },
+            ]
+          : []),
+      ],
       // "inside" = rueda del mouse y gestos; "slider" = minimapa inferior.
+      // Ambos mueven la gráfica y el carril juntos.
       dataZoom: [
-        { type: 'inside' },
-        { type: 'slider', height: 24, bottom: 16, borderColor: REJILLA },
+        { type: 'inside', xAxisIndex: hayEventos ? [0, 1] : [0] },
+        { type: 'slider', xAxisIndex: hayEventos ? [0, 1] : [0], height: 24, bottom: 16, borderColor: REJILLA },
       ],
       series,
     }
@@ -333,5 +393,6 @@ export default function GraficaECharts({
     aplicarVentana(graficaRef.current, desde === undefined ? null : { desde, hasta }, periodos.length)
   }, [graficaRef, desde, hasta, periodos])
 
-  return <div ref={contenedorRef} className="h-[360px] w-full" />
+  // 400 px: la gráfica conserva su alto aunque se agregue el carril de eventos.
+  return <div ref={contenedorRef} className="h-[400px] w-full" />
 }

@@ -112,6 +112,26 @@ export const formatoValor = (v) =>
  */
 export const esVariableEnergia = (variable) => Boolean(variable?.unidad?.endsWith('h'))
 
+/**
+ * Días { desde, hasta } (yyyy-MM-dd) de la semana de la vista de promedios a
+ * la que pertenece `fecha`. La vista usa DATEPART(WEEK) de SQL Server: la
+ * semana empieza en domingo y se corta el 1 de enero y el 31 de diciembre.
+ * Sirve para ubicar los eventos en su semana.
+ */
+function diasDeSemanaSql(fecha) {
+  const [a, m, d] = fecha.split('-').map(Number)
+  const dia = new Date(Date.UTC(a, m - 1, d))
+  const inicio = new Date(dia)
+  inicio.setUTCDate(dia.getUTCDate() - dia.getUTCDay()) // domingo anterior (o el mismo día)
+  const fin = new Date(inicio)
+  fin.setUTCDate(inicio.getUTCDate() + 6)
+  const iso = (x) => x.toISOString().slice(0, 10)
+  return {
+    desde: inicio.getUTCFullYear() < a ? `${a}-01-01` : iso(inicio),
+    hasta: fin.getUTCFullYear() > a ? `${a}-12-31` : iso(fin),
+  }
+}
+
 /** Promedia las filas diarias que comparten la misma clave (semana o mes). */
 function agruparPromedio(filas, claveDe, etiquetaDe) {
   const grupos = new Map()
@@ -178,12 +198,15 @@ export const AGRUPACIONES = [
     nombre: 'Promedio por semana',
     tipoValor: 'Promedio',
     ruta: 'promedio-semana',
-    normalizar: (filas) =>
-      agruparPromedio(
-        filas,
-        (f) => `${f.anio}-${dosDigitos(f.semana)}`,
-        (f) => `${f.anio} · semana ${f.semana}`,
-      ),
+    normalizar: (filas) => {
+      const claveSemana = (f) => `${f.anio}-${dosDigitos(f.semana)}`
+      // Un día de cada semana, para saber qué días abarca (ubicar eventos).
+      const unDia = new Map(filas.map((f) => [claveSemana(f), f.fecha]))
+      return agruparPromedio(filas, claveSemana, (f) => `${f.anio} · semana ${f.semana}`).map((p) => ({
+        ...p,
+        ...diasDeSemanaSql(unDia.get(p.clave)),
+      }))
+    },
   },
   {
     id: 'mes',
@@ -221,6 +244,9 @@ const normalizarTotalPeriodo = (filas) =>
   filas.map((f) => ({
     clave: f.inicio,
     etiqueta: f.etiqueta,
+    // Días que abarca el periodo (para ubicar los eventos por semana).
+    desde: f.inicio,
+    hasta: f.fin,
     valor: f.registros > 0 ? f.total : null,
     lecturas: f.registros,
     esperadas: f.registrosEsperados,
@@ -353,12 +379,13 @@ export async function consultarFases({ fases, ...filtros }, { signal } = {}) {
   const periodos = new Map()
   for (const { puntos } of series) {
     for (const p of puntos) {
-      if (!periodos.has(p.clave)) periodos.set(p.clave, p.etiqueta)
+      // desde/hasta solo vienen en las semanas (días que abarca el periodo).
+      if (!periodos.has(p.clave)) periodos.set(p.clave, { etiqueta: p.etiqueta, desde: p.desde, hasta: p.hasta })
     }
   }
   const ordenados = [...periodos.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([clave, etiqueta]) => ({ clave, etiqueta }))
+    .map(([clave, datos]) => ({ clave, ...datos }))
 
   return {
     series,
