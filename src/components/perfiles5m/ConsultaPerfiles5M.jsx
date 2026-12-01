@@ -9,9 +9,10 @@
  * - El usuario elige medidor (agrupado por controlador RF), variable, una o
  *   varias fases (A, B, C), rango de fechas y agrupación (cada 5 minutos, o
  *   promedio por hora, día, semana, mes o mensual del año) y pulsa "Consultar".
- * - En las variables de energía (kWh, kVARh) la agrupación solo ofrece
- *   totales (por hora, día, semana, mes o año): se suman los registros de 5
- *   minutos, sin promedios. Solo se miden en la fase A.
+ * - En las variables de energía (kWh, kVARh) la agrupación ofrece cada 5
+ *   minutos (cada registro tal cual) y totales (por hora, día, semana, mes o
+ *   año): se suman los registros de 5 minutos, sin promedios. Solo se miden
+ *   en la fase A.
  * - El resultado se muestra tal como lo envía el backend: una gráfica de
  *   ECharts con una serie por fase (GraficaECharts.jsx) y la tabla de valores
  *   con una columna por fase. No se muestra un resumen calculado en pantalla
@@ -70,6 +71,7 @@ const MIN_PERIODOS_VENTANA = 4
 // un evento porque la clave es "año-semana".
 const PREFIJO_FECHA = {
   crudo: 10,
+  energia5m: 10,
   hora: 10,
   dia: 10,
   mes: 7,
@@ -121,7 +123,7 @@ function validarFiltros({ idMedidor, idVar5M, fases, fechaInicio, fechaFin, agru
   if (fases.length === 0) return 'Elige al menos una fase.'
   if (!fechaInicio || !fechaFin) return 'Indica la fecha inicial y la final.'
   if (fechaInicio > fechaFin) return 'La fecha inicial no puede ser posterior a la final.'
-  if (agrupacion === 'crudo' && diasEnRango(fechaInicio, fechaFin) > MAX_DIAS_CRUDO) {
+  if (buscarAgrupacion(agrupacion)?.cadaCincoMinutos && diasEnRango(fechaInicio, fechaFin) > MAX_DIAS_CRUDO) {
     return `Para lecturas cada 5 minutos el rango máximo es de ${MAX_DIAS_CRUDO} días.`
   }
   return null
@@ -363,7 +365,8 @@ export default function ConsultaPerfiles5M() {
   })
   const variasFases = series.length > 1
   // Columna "Lecturas": solo en energía, que se mide en una sola fase.
-  const conLecturas = conTotal && series.length === 1
+  // "Cada 5 minutos" no la lleva: cada punto es un solo registro.
+  const conLecturas = conTotal && series.length === 1 && !buscarAgrupacion(agrupacion).sinLecturas
 
   // Eventos registrados del medidor consultado dentro del rango de fechas, con
   // los periodos de la gráfica que abarca su día (vacío si no se puede ubicar).
@@ -529,7 +532,7 @@ export default function ConsultaPerfiles5M() {
               desde={filtros.fechaInicio}
               hasta={filtros.fechaFin}
               onCambiar={(fechaInicio, fechaFin) => setFiltros((prev) => ({ ...prev, fechaInicio, fechaFin }))}
-              maxDias={agrupacionElegida === 'crudo' ? MAX_DIAS_CRUDO : undefined}
+              maxDias={buscarAgrupacion(agrupacionElegida)?.cadaCincoMinutos ? MAX_DIAS_CRUDO : undefined}
             />
           </div>
           <label className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
