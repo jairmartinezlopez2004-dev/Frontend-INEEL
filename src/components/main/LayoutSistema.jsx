@@ -25,6 +25,7 @@ import { obtenerConfiguracion } from '../../config/configuracion'
 // - rutasVisibles: (opcional) módulos que se muestran en el menú lateral.
 // - currentUser: usuario autenticado (para el Header).
 // - esAdmin: si es true el menú muestra las opciones solo para Administrador.
+// - esSuperAdmin: si es true el menú muestra también las opciones solo para SuperAdministrador.
 // - isSidebarOpen / onToggleSidebar / onCloseSidebar: estado del menú lateral (vive en App.jsx).
 // - onLogout: callback para cerrar la sesión.
 export default function LayoutSistema({
@@ -32,6 +33,7 @@ export default function LayoutSistema({
   rutasVisibles,
   currentUser,
   esAdmin,
+  esSuperAdmin,
   isSidebarOpen,
   onToggleSidebar,
   onCloseSidebar,
@@ -68,7 +70,13 @@ export default function LayoutSistema({
 
       {/* ÁREA INFERIOR: Menú Lateral + Contenido */}
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar rutaBase={rutaBase} isOpen={isSidebarOpen} esAdmin={esAdmin} rutasVisibles={rutasVisibles} />
+        <Sidebar
+          rutaBase={rutaBase}
+          isOpen={isSidebarOpen}
+          esAdmin={esAdmin}
+          esSuperAdmin={esSuperAdmin}
+          rutasVisibles={rutasVisibles}
+        />
 
         {/* CONTENIDO PRINCIPAL: el módulo de la ruta actual. */}
         {/* Fondo: la foto de config.json (fondoAcceso) con velo azul marino, igual que

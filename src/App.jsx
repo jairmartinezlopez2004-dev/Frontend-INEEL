@@ -24,7 +24,8 @@
  *
  *   Los módulos de configuración son: controladores-rf, eventos,
  *   unidades, puntos-io, grupos-funcionales-io,
- *   grupos-electricos-io y usuarios (solo Administrador).
+ *   grupos-electricos-io, usuarios (solo Administrador) y bitacora (solo
+ *   SuperAdministrador).
  * - Guarda el estado global de la UI: usuario autenticado y visibilidad del
  *   menú lateral, que se pasan como props a los componentes que los usan.
  */
@@ -35,6 +36,7 @@ import LayoutSistema from './components/main/LayoutSistema'
 import SeleccionConsulta from './components/main/SeleccionConsulta'
 import AvisoExpiracionSesion from './components/auth/AvisoExpiracionSesion'
 import GestionUsuarios from './components/baseDatos/usuarios/GestionUsuarios'
+import ConsultaBitacora from './components/baseDatos/bitacora/ConsultaBitacora'
 import GestionControladoresRF from './components/baseDatos/controladoresRF/GestionControladoresRF'
 import GestionEventos from './components/baseDatos/eventos/GestionEventos'
 import GestionEventosRegistrados from './components/eventosReg/GestionEventosRegistrados'
@@ -117,6 +119,7 @@ function App() {
   const propsLayout = {
     currentUser,
     esAdmin,
+    esSuperAdmin,
     isSidebarOpen,
     onToggleSidebar: () => setIsSidebarOpen((prev) => !prev),
     onCloseSidebar: () => setIsSidebarOpen(false),
@@ -189,8 +192,10 @@ function App() {
           {/* Usuarios: solo Administrador; para otro rol la ruta no existe y
               cae en la redirección de abajo. */}
           {esAdmin && <Route path="usuarios" element={<GestionUsuarios esSuperAdmin={esSuperAdmin} />} />}
+          {/* Bitácora (log del backend): solo SuperAdministrador. */}
+          {esSuperAdmin && <Route path="bitacora" element={<ConsultaBitacora />} />}
           {/* Módulo desconocido (o sin permiso): se regresa a Controladores RF. */}
-          <Route path="*" element={<Navigate to="controladores-rf" replace />} />
+          <Route path="*" element={<Navigate to="/configuracion/controladores-rf" replace />} />
         </Route>
 
         {/* Opción "Datos en línea": el mismo marco, con el menú limitado al
@@ -201,7 +206,7 @@ function App() {
         >
           <Route index element={<Navigate to="controladores-rf" replace />} />
           {rutasControladores('/en-linea', true)}
-          <Route path="*" element={<Navigate to="controladores-rf" replace />} />
+          <Route path="*" element={<Navigate to="/en-linea/controladores-rf" replace />} />
         </Route>
 
         {/* Opción "Perfiles 5 Minutales": consulta de solo lectura de las
@@ -212,7 +217,7 @@ function App() {
         >
           <Route index element={<Navigate to="mediciones" replace />} />
           <Route path="mediciones" element={<ConsultaPerfiles5M />} />
-          <Route path="*" element={<Navigate to="mediciones" replace />} />
+          <Route path="*" element={<Navigate to="/perfiles-5m/mediciones" replace />} />
         </Route>
 
         {/* Opción "Eventos registrados": historial de solo consulta de los
@@ -223,7 +228,7 @@ function App() {
         >
           <Route index element={<Navigate to="eventos-registrados" replace />} />
           <Route path="eventos-registrados" element={<GestionEventosRegistrados />} />
-          <Route path="*" element={<Navigate to="eventos-registrados" replace />} />
+          <Route path="*" element={<Navigate to="/eventos/eventos-registrados" replace />} />
         </Route>
 
         {/* Cualquier otra dirección vuelve a la vista principal. */}

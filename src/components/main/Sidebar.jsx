@@ -16,7 +16,7 @@
 import { Link, NavLink } from 'react-router'
 // Íconos de la librería Lucide (los mismos del resto del sistema).
 import {
-  ArrowLeft, BellRing, ChartLine, Cpu, Layers, Network, Radio, Ruler, TriangleAlert, Users,
+  ArrowLeft, BellRing, ChartLine, Cpu, Layers, Network, Radio, Ruler, ScrollText, TriangleAlert, Users,
 } from 'lucide-react'
 
 // Catálogo estático de opciones del menú lateral (segmento de ruta, ícono y etiqueta visible).
@@ -30,6 +30,8 @@ const NAV_ITEMS = [
   { ruta: 'grupos-electricos-io', Icono: Network, label: 'Grupos eléctricos IO' },
   // Solo visible para el Administrador (ver prop esAdmin).
   { ruta: 'usuarios', Icono: Users, label: 'Usuarios', soloAdmin: true },
+  // Solo visible para el SuperAdministrador (ver prop esSuperAdmin).
+  { ruta: 'bitacora', Icono: ScrollText, label: 'Bitácora', soloSuperAdmin: true },
   // Solo aparece donde `rutasVisibles` la incluye (opción Perfiles 5 Minutales).
   { ruta: 'mediciones', Icono: ChartLine, label: 'Mediciones 5 minutales', soloSiVisible: true },
   // Solo aparece en la opción Eventos registrados.
@@ -40,9 +42,10 @@ const NAV_ITEMS = [
 // - rutaBase: prefijo del tipo de consulta ('/configuracion', '/en-linea', '/perfiles-5m' o '/eventos').
 // - isOpen: booleano que indica si el menú está expandido (ancho completo) o colapsado (ancho 0).
 // - esAdmin: booleano; si es false se ocultan las opciones marcadas como soloAdmin.
+// - esSuperAdmin: booleano; si es false se ocultan las opciones marcadas como soloSuperAdmin.
 // - rutasVisibles: (opcional) segmentos de NAV_ITEMS a mostrar; sin él se muestran todos.
 //   "Datos en línea" lo usa para dejar solo Controladores RF.
-export default function Sidebar({ rutaBase, isOpen, esAdmin, rutasVisibles }) {
+export default function Sidebar({ rutaBase, isOpen, esAdmin, esSuperAdmin, rutasVisibles }) {
   return (
     // Menú colapsable: la clase de ancho ("w-64" o "w-0") se anima con transition-[width]
     // para lograr el efecto de expandir/contraer el Sidebar.
@@ -67,6 +70,7 @@ export default function Sidebar({ rutaBase, isOpen, esAdmin, rutasVisibles }) {
           {NAV_ITEMS.filter(
             (item) =>
               (!item.soloAdmin || esAdmin) &&
+              (!item.soloSuperAdmin || esSuperAdmin) &&
               (rutasVisibles ? rutasVisibles.includes(item.ruta) : !item.soloSiVisible)
           ).map((item) => (
             // NavLink marca la opción como activa cuando la URL está en esa ruta
