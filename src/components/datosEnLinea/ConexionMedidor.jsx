@@ -10,8 +10,7 @@
  *
  * Rol en el sistema:
  * - Se muestra en TabComunicaciones arriba de la configuración de
- *   comunicaciones, solo para SuperAdministrador y Administrador (el backend
- *   también rechaza a los demás con 403).
+ *   comunicaciones, para cualquier usuario con sesión (Usuario incluido).
  * - No depende de `soloLectura`: ninguna operación modifica la configuración.
  * - Solo se envía el idMedidor: el backend toma dirRed y dirRF de la base de
  *   datos, los parámetros del puerto de sus archivos JSON y el punto de

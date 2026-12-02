@@ -8,8 +8,8 @@
  *     -> 503 { conectado: false, mensaje }   el medidor no respondió
  *     -> 404 { mensaje }                     no existe el medidor
  *
- * Solo lo pueden usar el SuperAdministrador y el Administrador (el backend
- * responde 403 a los demás). La conexión es por puerto serial (con RF si así
+ * Lo puede usar cualquier usuario con sesión (el backend responde 401 sin
+ * sesión). La conexión es por puerto serial (con RF si así
  * está configurado); el puerto COM, los baudios y el timeout no se envían: el
  * backend los lee de Jsons/TransporteConfig.json y Jsons/ProtocoloConfig.json,
  * y toma dirRed y dirRF del medidor en la base de datos.
