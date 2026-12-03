@@ -30,12 +30,15 @@ export function formatearValor(valor) {
  * @param {object} opciones
  * @param {object} opciones.medidor - Medidor seleccionado (se usan id y dirRed).
  * (Cualquier usuario con sesión puede leer: el backend lo permite a todos los roles.)
- * @param {string} opciones.grupo - Clave de GRUPOS_LECTURA ('instantaneos', 'variables5min', 'consumos', 'calidadpotencia').
+ * @param {string} opciones.grupo - Clave de GRUPOS_LECTURA ('instantaneos', 'variables5min', 'consumos',
+ *   'calidadpotencia') o de SECCIONES_PUNTOS_AJUSTE ('multiplicadores', 'limitesalarmas', …).
  * @param {string[]} opciones.tagsCatalogo - Tags que la pestaña ya sabe dónde pintar.
  */
 export function useLecturaMedidor({ medidor, grupo, tagsCatalogo }) {
   // Valores de la última lectura exitosa, indexados por tag en minúsculas.
   const [valoresPorTag, setValoresPorTag] = useState(() => new Map())
+  // Todos los puntos de la última lectura, tal como llegaron (Puntos de ajuste los lista completos).
+  const [puntos, setPuntos] = useState([])
   // Puntos devueltos que no aparecen en el catálogo de la pestaña.
   const [otrosPuntos, setOtrosPuntos] = useState([])
   // Hora de la última lectura exitosa.
@@ -55,13 +58,15 @@ export function useLecturaMedidor({ medidor, grupo, tagsCatalogo }) {
     const catalogo = new Set(tagsCatalogo.map((tag) => tag.toLowerCase()))
     // Limpia la lectura anterior antes de pedir la nueva.
     setValoresPorTag(new Map())
+    setPuntos([])
     setOtrosPuntos([])
     setUltimaLectura(null)
     setEstado({ tipo: 'enCurso', texto: `Solicitando lectura al medidor ${formatoDirRed(medidor.dirRed)}…` })
     try {
-      const { mensaje, puntos } = await solicitarLecturaGrupo(grupo, medidor.id, { signal: controlador.signal })
-      setValoresPorTag(new Map(puntos.map((punto) => [String(punto.tag).toLowerCase(), punto.valor])))
-      setOtrosPuntos(puntos.filter((punto) => !catalogo.has(String(punto.tag).toLowerCase())))
+      const { mensaje, puntos: leidos } = await solicitarLecturaGrupo(grupo, medidor.id, { signal: controlador.signal })
+      setValoresPorTag(new Map(leidos.map((punto) => [String(punto.tag).toLowerCase(), punto.valor])))
+      setPuntos(leidos)
+      setOtrosPuntos(leidos.filter((punto) => !catalogo.has(String(punto.tag).toLowerCase())))
       setUltimaLectura(new Date())
       setEstado({ tipo: 'exito', texto: mensaje })
     } catch (err) {
@@ -74,6 +79,7 @@ export function useLecturaMedidor({ medidor, grupo, tagsCatalogo }) {
     estado,
     leyendo: estado?.tipo === 'enCurso',
     ultimaLectura,
+    puntos,
     otrosPuntos,
     solicitar,
     /** Valor ya formateado del punto con ese tag ("—" si no llegó). */

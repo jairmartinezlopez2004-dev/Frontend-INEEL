@@ -33,19 +33,17 @@ import TabPuntosAjuste from './TabPuntosAjuste'
 // futura que aún no tenga un componente asociado.
 const TABS_MAQUETADAS = ['Coms', 'Instantáneos', 'Valores 5M', 'Calidad', 'Fasores', 'Consumos', 'Eventos', 'Armónicos', 'Puntos de ajuste']
 
-// rolId del SuperAdministrador y del Administrador: los únicos que ven Puntos de ajuste.
-const ROLES_ADMINISTRADOR = [1, 2]
 
 // Props:
 // - medidor: medidor seleccionado en el catálogo (se reenvía a las pestañas).
 // - usuarioLogueado: usuario autenticado (para permisos por rol).
 // Ninguna pestaña usa `soloLectura`: las lecturas no modifican nada y la
-// configuración de Coms y los Puntos de ajuste los editan los administradores
-// también desde "Datos en línea".
+// configuración de Coms la editan los administradores también desde
+// "Datos en línea". Todas las pestañas se muestran a cualquier usuario con
+// sesión, porque el backend permite a todos las lecturas en línea.
 function MainForm({ medidor, usuarioLogueado }) {
   // Nombre de la pestaña actualmente seleccionada dentro del módulo Medidores.
   const [activeTab, setActiveTab] = useState('Coms')
-  const esAdmin = ROLES_ADMINISTRADOR.includes(usuarioLogueado?.rolId)
 
   return (
     <div className="flex h-full flex-col">
@@ -53,7 +51,6 @@ function MainForm({ medidor, usuarioLogueado }) {
       <CommunicationsTabs
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        pestanasOcultas={esAdmin ? [] : ['Puntos de ajuste']}
       />
 
       {/* Renderizado condicional de vistas: solo se monta el Tab que coincide
@@ -68,8 +65,7 @@ function MainForm({ medidor, usuarioLogueado }) {
       {activeTab === 'Consumos' && <TabConsumos medidor={medidor} usuarioLogueado={usuarioLogueado} />}
       {activeTab === 'Eventos' && <TabEventosMedidor medidor={medidor} />}
       {activeTab === 'Armónicos' && <TabArmonicos medidor={medidor} usuarioLogueado={usuarioLogueado} />}
-      {/* Puntos de ajuste: solo administradores, e ignora `soloLectura` porque siempre modifican. */}
-      {activeTab === 'Puntos de ajuste' && esAdmin && <TabPuntosAjuste usuarioLogueado={usuarioLogueado} />}
+      {activeTab === 'Puntos de ajuste' && <TabPuntosAjuste medidor={medidor} />}
       {!TABS_MAQUETADAS.includes(activeTab) && (
         <div className="flex flex-1 items-center justify-center p-6 text-gray-400">
           Módulo {activeTab} en construcción

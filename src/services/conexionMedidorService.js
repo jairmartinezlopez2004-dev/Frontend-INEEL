@@ -72,6 +72,20 @@ export const GRUPOS_LECTURA = {
 }
 
 /**
+ * Secciones de "Puntos de ajuste" (solo lectura por ahora). Usan la misma
+ * forma que las lecturas por grupo ({ idMedidor } -> [{ idGE, tag,
+ * descripcion, valor }]) y además cada punto trae `tipoDato` (FLOAT32, Int16,
+ * STRING o BCD); el backend filtra por IdGF e IdGE.
+ */
+export const SECCIONES_PUNTOS_AJUSTE = {
+  multiplicadores: { descripcion: 'multiplicadores' }, // SolMult (IdGF 4, IdGE 6)
+  limitesalarmas: { descripcion: 'límites de alarmas' }, // SolLimAlarms (IdGF 4, IdGE 7)
+  identificadores: { descripcion: 'identificadores' }, // SolIDs (IdGF 4, IdGE 8 y 9)
+  fechahora: { descripcion: 'fecha y hora' }, // SolFechaHora (IdGF 4, IdGE 10)
+  firmware: { descripcion: 'firmware' }, // SolFirmware (IdGF 8, IdGE 13)
+}
+
+/**
  * Pide al backend la lectura en línea de un grupo de puntos del medidor:
  * conecta y llama al método de la DLL que corresponde al grupo.
  *
@@ -85,7 +99,7 @@ export const GRUPOS_LECTURA = {
  * `valor` es null cuando la DLL no devolvió valor para ese punto. El 200 no
  * trae mensaje, así que el de éxito lo pone el frontend.
  *
- * @param {keyof GRUPOS_LECTURA} grupo - 'instantaneos', 'variables5min', 'consumos' o 'calidadpotencia'.
+ * @param {string} grupo - Clave de GRUPOS_LECTURA o de SECCIONES_PUNTOS_AJUSTE.
  * @param {number} idMedidor - Identificador del medidor (MedidorQP.idMedidor).
  * @param {object} [opciones]
  * @param {AbortSignal} [opciones.signal] - Para cancelar si el usuario sale de la vista.
@@ -93,14 +107,15 @@ export const GRUPOS_LECTURA = {
  * @throws {ApiError} Si no se pudo conectar o leer (503) o la petición falló.
  */
 export async function solicitarLecturaGrupo(grupo, idMedidor, { signal } = {}) {
-  if (!GRUPOS_LECTURA[grupo]) throw new Error(`Grupo de lectura desconocido: ${grupo}`)
+  const definicion = GRUPOS_LECTURA[grupo] ?? SECCIONES_PUNTOS_AJUSTE[grupo]
+  if (!definicion) throw new Error(`Grupo de lectura desconocido: ${grupo}`)
   const respuesta = await apiPost(
     `/ConexionMedidor/${grupo}`,
     { idMedidor: Number(idMedidor) },
     { signal },
   )
   return {
-    mensaje: `Lectura de ${GRUPOS_LECTURA[grupo].descripcion} completada.`,
+    mensaje: `Lectura de ${definicion.descripcion} completada.`,
     puntos: Array.isArray(respuesta) ? respuesta : [],
   }
 }
