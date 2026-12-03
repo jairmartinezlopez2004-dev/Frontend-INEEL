@@ -10,28 +10,33 @@
  * RxTx", solo decorativo) se retiró a petición del usuario.
  *
  * Rol en el sistema:
- * Es un componente de composición/layout; no maneja estado propio. Solo
- * reenvía el medidor seleccionado y el usuario logueado al formulario, que
- * es quien consulta el WebService y aplica los permisos por rol.
+ * Es un componente de composición/layout; no maneja estado propio.
+ * La configuración de comunicaciones (/api/ConfiguracionComs) es global y el
+ * backend solo la entrega a SuperAdministrador y Administrador, así que el
+ * formulario solo se muestra a ellos, que pueden editarla también desde
+ * "Datos en línea" (por eso aquí no se usa `soloLectura`).
  */
 import ConfiguracionComunicaciones from '../baseDatos/medidores/ConfiguracionComunicaciones'
 import ConexionMedidor from './ConexionMedidor'
 
+// rolId del SuperAdministrador y del Administrador (ver App.jsx).
+const ROLES_ADMINISTRADOR = [1, 2]
+
 // Props:
 // - medidor: medidor seleccionado en el catálogo.
 // - usuarioLogueado: usuario autenticado (para permisos por rol).
-// - soloLectura: si es true la configuración no se puede editar, ni el Administrador.
-function TabComunicaciones({ medidor, usuarioLogueado, soloLectura = false }) {
+function TabComunicaciones({ medidor, usuarioLogueado }) {
+  const esAdmin = ROLES_ADMINISTRADOR.includes(usuarioLogueado?.rolId)
+
   return (
     // Contenedor con scroll propio, para pantallas donde el formulario sea más alto que el viewport.
     <div className="flex-1 overflow-auto pt-4">
-      {/* Conexión (cualquier usuario con sesión, como lo permite la API) y
-          formulario, uno debajo del otro a todo el ancho; cada uno trae su
-          propia tarjeta blanca y título. */}
+      {/* Conexión y formulario, uno debajo del otro a todo el ancho; cada uno
+          trae su propia tarjeta blanca y título. */}
       <div className="flex w-full flex-col gap-6">
         {/* key: al cambiar de medidor se pide conectar de nuevo. */}
         <ConexionMedidor key={medidor.id} medidor={medidor} />
-        <ConfiguracionComunicaciones medidor={medidor} usuarioLogueado={usuarioLogueado} soloLectura={soloLectura} />
+        {esAdmin && <ConfiguracionComunicaciones puedeEditar />}
       </div>
     </div>
   )

@@ -1,94 +1,129 @@
 /**
  * ConfiguracionComunicaciones.jsx
  * ---------------------------------------------------------------------------
- * Formulario de configuración de comunicaciones de un medidor.
+ * Formulario de configuración de comunicación con los medidores.
  *
  * Rol en el sistema:
- * - Es el contenido de la pestaña "Coms" dentro de la vista de detalle
- *   (DetalleMedidor -> MainForm -> TabComunicaciones). Recibe el medidor
- *   seleccionado en el catálogo por props.
- * - Al montarse consulta al WebService la configuración actual del medidor
- *   (leerConfiguracionComs). Si el WebService no responde, muestra valores
- *   por defecto (tomando IP y puerto del propio medidor) y un aviso.
- * - Permisos por rol:
- *     · SuperAdministrador (rolId 1) y Administrador (rolId 2): pueden pulsar "Editar", modificar los campos
- *       y "Guardar" (guardarConfiguracionComs) o "Cancelar".
- *     · Usuario Normal (rolId 3): experiencia de solo lectura; todos los
- *       campos quedan deshabilitados y no se muestran botones de acción.
- *     · Con `soloLectura` ("Datos en línea") la vista es de solo lectura
- *       para todos, incluido el Administrador.
- *
- * NOTA: App.jsx monta DetalleMedidor con `key={medidor.id}`, de modo
- * que al cambiar de medidor el estado interno se reinicia por completo.
+ * - Es parte de la pestaña "Coms" del medidor (MainForm -> TabComunicaciones),
+ *   debajo de la tarjeta de conexión.
+ * - La configuración es GLOBAL (la misma para todos los medidores): el backend
+ *   la guarda en Jsons/ProtocoloConfig.json y Jsons/TransporteConfig.json
+ *   (ver services/configuracionComsService.js). Al montarse lee ambos archivos.
+ * - Solo la ven SuperAdministrador (rolId 1) y Administrador (rolId 2), que
+ *   pueden pulsar "Editar", cambiar los campos y "Guardar" o "Cancelar", también
+ *   desde "Datos en línea". TabComunicaciones no la muestra al rol Usuario,
+ *   porque el backend le responde 403.
+ * - Por ahora el backend solo admite transporte serial (el dispositivo RF va
+ *   conectado por COM); Ethernet aparece deshabilitado y sus parámetros se
+ *   conservan tal como están en el archivo.
+ * - Lo guardado se aplica en la siguiente operación con un medidor
+ *   (conectar, sincronizar o lectura en línea), sin reiniciar la API.
  */
 import { useEffect, useState } from 'react'
-import { leerConfiguracionComs, guardarConfiguracionComs } from '../../../services/medidoresService'
 import { Pencil, Settings2 } from 'lucide-react'
+import {
+  guardarProtocolo,
+  guardarTransporte,
+  leerProtocolo,
+  leerTransporte,
+} from '../../../services/configuracionComsService'
 import TituloSeccion from '../../common/TituloSeccion'
+import { claseControl } from '../../common/clasesFormulario'
 
-// rolId del SuperAdministrador y del Administrador en la UI.
-const ROLES_ADMINISTRADOR = [1, 2]
-
-// Valores por defecto del formulario. También documentan la forma esperada
-// del DTO de configuración que devuelve/recibe el WebService.
-const CONFIG_COMS_DEFAULT = {
-  transporte: 'TCP/IP', // 'SERIAL' | 'TCP/IP'
-  usarRF: false,
-  protocolo: 'ComsCECv25',
-  dirIP: '',
-  puerto: 502,
-  com: 'COM1',
-  baudRate: '9600',
-  paridad: 'Ninguna',
-  bitsDatos: '8',
-  bitsParo: '1',
-  timeout: 5000,
-  empaquetado: 'LittleEndian',
-  verMensajesRxTx: false,
-}
-
-// Catálogos de opciones de los <select>.
+// Catálogos de opciones de los <select>: { valor, etiqueta }. Los valores son
+// los que espera el backend (ver modelos ProtocoloConfig y SerialParams).
 const OPCIONES = {
-  transporte: ['SERIAL', 'TCP/IP'],
-  protocolo: ['ComsCECv25', 'ComsCECv30', 'DLMS'],
-  com: ['COM1', 'COM2', 'COM3', 'COM4', 'COM5'],
-  baudRate: ['2400', '9600', '19200', '38400', '57600', '115200'],
-  paridad: ['Ninguna', 'Par', 'Impar'],
-  bitsDatos: ['7', '8'],
-  bitsParo: ['1', '2'],
-  empaquetado: ['LittleEndian', 'BigEndian'],
+  transporte: [
+    { valor: 1, etiqueta: 'Serial' },
+    { valor: 2, etiqueta: 'Ethernet (no disponible)', deshabilitada: true },
+  ],
+  protocolo: [
+    { valor: 1, etiqueta: 'ComsCEC' },
+    { valor: 2, etiqueta: 'Modbus RTU' },
+  ],
+  com: Array.from({ length: 20 }, (_, i) => ({ valor: `COM${i + 1}`, etiqueta: `COM${i + 1}` })),
+  baudRate: [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200].map((v) => ({ valor: v, etiqueta: String(v) })),
+  paridad: [
+    { valor: 0, etiqueta: 'Ninguna' },
+    { valor: 1, etiqueta: 'Impar' },
+    { valor: 2, etiqueta: 'Par' },
+    { valor: 3, etiqueta: 'Marca' },
+    { valor: 4, etiqueta: 'Espacio' },
+  ],
+  bitsDatos: [5, 6, 7, 8].map((v) => ({ valor: v, etiqueta: String(v) })),
+  bitsParo: [
+    { valor: 1, etiqueta: '1' },
+    { valor: 2, etiqueta: '2' },
+    { valor: 3, etiqueta: '1.5' },
+  ],
+  empaquetado: [
+    { valor: 0, etiqueta: 'BigEndian' },
+    { valor: 1, etiqueta: 'LittleEndian' },
+    { valor: 2, etiqueta: 'BytesSwap' },
+    { valor: 3, etiqueta: 'WordSwap' },
+    { valor: 4, etiqueta: 'ByteAndWordSwap' },
+  ],
 }
 
-// Clases compartidas por inputs y selects. Las variantes `disabled:` dan el
-// aspecto de "solo lectura" cuando el <fieldset> está deshabilitado.
-const CLASES_CONTROL =
-  'rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-azul-600 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
+// Agrega al catálogo el valor actual si no está (p. ej. COM25 o 4800 baudios
+// escritos a mano en el archivo), para no perderlo ni mostrar otro.
+function conValorActual(opciones, actual) {
+  if (actual === undefined || actual === null || opciones.some((op) => op.valor === actual)) return opciones
+  return [...opciones, { valor: actual, etiqueta: String(actual) }]
+}
+
+// Estilo de solo lectura que se suma al de los controles comunes.
+const CLASES_DESHABILITADO = 'disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500'
+const CLASES_CONTROL = claseControl(false, CLASES_DESHABILITADO)
 
 // ---------------------------------------------------------------------------
 // Sub-componentes de formulario (controlados)
 // ---------------------------------------------------------------------------
 
-// Envoltorio genérico: etiqueta + control.
-function Campo({ etiqueta, children }) {
+// Envoltorio genérico: etiqueta + control (+ ayuda opcional).
+function Campo({ etiqueta, ayuda, children }) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-sm font-semibold text-slate-900">{etiqueta}</span>
       {children}
+      {ayuda && <span className="text-xs text-slate-500">{ayuda}</span>}
     </label>
   )
 }
 
-// <select> controlado a partir de un catálogo de opciones.
-function CampoSelect({ etiqueta, value, onChange, opciones }) {
+// <select> controlado. Los valores numéricos se devuelven como número.
+function CampoSelect({ etiqueta, ayuda, value, onChange, opciones }) {
+  const lista = conValorActual(opciones, value)
+  const esNumerico = typeof lista[0]?.valor === 'number'
   return (
-    <Campo etiqueta={etiqueta}>
-      <select value={value} onChange={onChange} className={CLASES_CONTROL}>
-        {opciones.map((op) => (
-          <option key={op} value={op}>
-            {op}
+    <Campo etiqueta={etiqueta} ayuda={ayuda}>
+      <select
+        value={value ?? ''}
+        onChange={(e) => onChange(esNumerico ? Number(e.target.value) : e.target.value)}
+        className={CLASES_CONTROL}
+      >
+        {lista.map((op) => (
+          <option key={op.valor} value={op.valor} disabled={op.deshabilitada}>
+            {op.etiqueta}
           </option>
         ))}
       </select>
+    </Campo>
+  )
+}
+
+// Campo numérico (milisegundos).
+function CampoNumero({ etiqueta, ayuda, value, onChange, min, max }) {
+  return (
+    <Campo etiqueta={etiqueta} ayuda={ayuda}>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
+        className={CLASES_CONTROL}
+      />
     </Campo>
   )
 }
@@ -99,8 +134,8 @@ function CampoCheckbox({ etiqueta, checked, onChange }) {
     <label className="flex items-center gap-2 pt-6">
       <input
         type="checkbox"
-        checked={checked}
-        onChange={onChange}
+        checked={Boolean(checked)}
+        onChange={(e) => onChange(e.target.checked)}
         className="h-4 w-4 rounded border-slate-300 text-azul-700 focus:ring-2 focus:ring-azul-600 disabled:cursor-not-allowed"
       />
       <span className="text-sm font-semibold text-slate-900">{etiqueta}</span>
@@ -120,70 +155,62 @@ function Seccion({ titulo, children }) {
   )
 }
 
+// Estilos de la caja de aviso según su tipo.
+const CLASES_AVISO = {
+  error: 'border-red-200 bg-red-50 text-red-700',
+  exito: 'border-verde-200 bg-verde-50 text-verde-700',
+  info: 'border-amber-200 bg-amber-50 text-amber-800',
+}
+
 // ---------------------------------------------------------------------------
 // Vista principal
 // ---------------------------------------------------------------------------
 
 // Props:
-// - medidor: objeto { id, dirRed, dirRF, descripcion, edo, dirIP } seleccionado en el catálogo
-//   (el backend aún no guarda el puerto; se usa el de CONFIG_COMS_DEFAULT).
-// - usuarioLogueado: objeto del usuario autenticado (se usa rolId para permisos).
-// - soloLectura: si es true nadie edita, ni el Administrador ("Datos en línea").
-export default function ConfiguracionComunicaciones({ medidor, usuarioLogueado, soloLectura: vistaSoloLectura = false }) {
-  const esAdmin = ROLES_ADMINISTRADOR.includes(usuarioLogueado?.rolId) && !vistaSoloLectura
-
-  // Valores iniciales: defaults + IP/puerto que ya conocemos por el catálogo.
-  const configInicial = {
-    ...CONFIG_COMS_DEFAULT,
-    dirIP: medidor.dirIP ?? '',
-    puerto: medidor.puerto ?? CONFIG_COMS_DEFAULT.puerto,
-  }
-
-  // Valores actuales del formulario (componentes controlados).
-  const [config, setConfig] = useState(configInicial)
-  // Copia de los últimos valores guardados/leídos, para poder "Cancelar".
-  const [configGuardada, setConfigGuardada] = useState(configInicial)
+// - puedeEditar: true para SuperAdministrador y Administrador (TabComunicaciones
+//   solo monta este formulario para ellos).
+export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
+  // Valores actuales del formulario: { protocolo, transporte } tal como los da el backend.
+  const [config, setConfig] = useState(null)
+  // Última configuración leída o guardada, para "Cancelar" y para saber qué cambió.
+  const [configGuardada, setConfigGuardada] = useState(null)
   // Estados de la interfaz.
-  const [cargando, setCargando] = useState(true) // Leyendo configuración del WebService.
-  const [guardando, setGuardando] = useState(false) // Enviando configuración.
-  const [editando, setEditando] = useState(false) // Modo edición (solo Administrador).
+  const [cargando, setCargando] = useState(true)
+  const [guardando, setGuardando] = useState(false)
+  const [editando, setEditando] = useState(false)
   const [aviso, setAviso] = useState(null) // { tipo: 'error' | 'exito' | 'info', texto }
 
-  // Lectura inicial de la configuración del medidor. Se usa AbortController
-  // para cancelar la petición si el usuario sale de la vista antes de que
-  // responda el WebService (evita actualizar estado de un componente desmontado).
+  // Lectura inicial de los dos archivos. AbortController cancela las
+  // peticiones si el usuario sale de la vista antes de que respondan.
   useEffect(() => {
     const controlador = new AbortController()
+    const { signal } = controlador
 
-    leerConfiguracionComs(medidor.dirRed, { signal: controlador.signal })
-      .then((datos) => {
-        // Se combinan con los valores iniciales por si el DTO omite algún campo.
-        const leida = { ...CONFIG_COMS_DEFAULT, dirIP: medidor.dirIP, puerto: medidor.puerto ?? CONFIG_COMS_DEFAULT.puerto, ...datos }
+    Promise.all([leerProtocolo({ signal }), leerTransporte({ signal })])
+      .then(([protocolo, transporte]) => {
+        const leida = { protocolo, transporte }
         setConfig(leida)
         setConfigGuardada(leida)
       })
       .catch((err) => {
         if (err.name === 'AbortError') return
-        setAviso({
-          tipo: 'info',
-          texto: `No se pudo leer la configuración del WebService (${err.message}). Se muestran valores por defecto.`,
-        })
+        setAviso({ tipo: 'error', texto: `No se pudo leer la configuración de comunicaciones: ${err.message}` })
       })
       .finally(() => {
-        if (!controlador.signal.aborted) setCargando(false)
+        if (!signal.aborted) setCargando(false)
       })
 
     return () => controlador.abort()
-  }, [medidor.dirRed, medidor.dirIP, medidor.puerto])
+  }, [])
 
-  // Genera un manejador onChange para el campo indicado. Distingue
-  // checkboxes (checked) de inputs/selects (value) y convierte a número
-  // los campos numéricos.
-  const actualizar = (campo) => (e) => {
-    const { type, checked, value } = e.target
-    const valor = type === 'checkbox' ? checked : type === 'number' ? Number(value) : value
-    setConfig((prev) => ({ ...prev, [campo]: valor }))
-  }
+  // Setters de cada parte de la configuración.
+  const cambiarProtocolo = (campo) => (valor) =>
+    setConfig((prev) => ({ ...prev, protocolo: { ...prev.protocolo, [campo]: valor } }))
+  const cambiarSerial = (campo) => (valor) =>
+    setConfig((prev) => ({
+      ...prev,
+      transporte: { ...prev.transporte, serialParams: { ...prev.transporte.serialParams, [campo]: valor } },
+    }))
 
   // Descarta los cambios y sale del modo edición.
   const cancelarEdicion = () => {
@@ -192,56 +219,67 @@ export default function ConfiguracionComunicaciones({ medidor, usuarioLogueado, 
     setAviso(null)
   }
 
-  // Envía la configuración al WebService. Doble validación de rol: aunque el
-  // botón no se renderiza para Usuario Normal, se protege también la acción.
+  // Guarda solo los archivos que cambiaron (cada PUT reemplaza el archivo completo).
   const guardar = async (e) => {
     e.preventDefault()
-    if (!esAdmin) return
+    if (!puedeEditar || !config) return
+
+    const cambioProtocolo = JSON.stringify(config.protocolo) !== JSON.stringify(configGuardada.protocolo)
+    const cambioTransporte = JSON.stringify(config.transporte) !== JSON.stringify(configGuardada.transporte)
+    if (!cambioProtocolo && !cambioTransporte) {
+      setEditando(false)
+      setAviso({ tipo: 'info', texto: 'No hubo cambios que guardar.' })
+      return
+    }
 
     setGuardando(true)
     setAviso(null)
+    // Se actualiza lo ya guardado paso a paso: si el segundo PUT falla, el
+    // primero sí quedó en el servidor y "Cancelar" no debe regresarlo.
+    let guardada = configGuardada
     try {
-      const mensaje = await guardarConfiguracionComs(medidor.dirRed, config)
-      setConfigGuardada(config)
+      if (cambioProtocolo) {
+        const protocolo = await guardarProtocolo(config.protocolo)
+        guardada = { ...guardada, protocolo: protocolo ?? config.protocolo }
+        setConfigGuardada(guardada)
+      }
+      if (cambioTransporte) {
+        const transporte = await guardarTransporte(config.transporte)
+        guardada = { ...guardada, transporte: transporte ?? config.transporte }
+        setConfigGuardada(guardada)
+      }
+      setConfig(guardada)
       setEditando(false)
-      setAviso({ tipo: 'exito', texto: mensaje || 'Configuración guardada correctamente.' })
+      setAviso({
+        tipo: 'exito',
+        texto: 'Configuración guardada. Se aplicará en la siguiente operación con un medidor.',
+      })
     } catch (err) {
-      setAviso({ tipo: 'error', texto: err.message })
+      setAviso({ tipo: 'error', texto: `No se pudo guardar: ${err.message}` })
     } finally {
       setGuardando(false)
     }
   }
 
-  // El formulario solo es editable si es Administrador, está en modo
-  // edición y no hay una petición en curso.
-  const soloLectura = !esAdmin || !editando || guardando || cargando
-  const esSerial = config.transporte === 'SERIAL'
-
-  // Estilos de la caja de aviso según su tipo.
-  const CLASES_AVISO = {
-    error: 'border-red-200 bg-red-50 text-red-700',
-    exito: 'border-verde-200 bg-verde-50 text-verde-700',
-    info: 'border-amber-200 bg-amber-50 text-amber-800',
-  }
+  const protocolo = config?.protocolo
+  const serial = config?.transporte?.serialParams
+  // El formulario solo es editable en modo edición y sin peticiones en curso.
+  const soloLectura = !puedeEditar || !editando || guardando || cargando || !config
 
   return (
     <form onSubmit={guardar} className="w-full rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-      {/* Barra superior del formulario: indicador de modo + acciones de Administrador. */}
+      {/* Barra superior: título + botón Editar. */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-4">
-        <TituloSeccion Icono={Settings2} titulo="Configuración de comunicaciones" />
+        <TituloSeccion
+          Icono={Settings2}
+          titulo="Configuración de comunicaciones"
+          subtitulo="Aplica a todos los medidores"
+        />
 
-        {/* Usuario Normal: solo se le indica que la vista es de consulta. */}
-        {!esAdmin && (
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-            Solo lectura
-          </span>
-        )}
-
-        {/* Administrador fuera de edición: botón para habilitar los campos. */}
-        {esAdmin && !editando && (
+        {puedeEditar && !editando && (
           <button
             type="button"
-            disabled={cargando}
+            disabled={cargando || !config}
             onClick={() => {
               setEditando(true)
               setAviso(null)
@@ -255,114 +293,100 @@ export default function ConfiguracionComunicaciones({ medidor, usuarioLogueado, 
       </div>
 
       {/* Mensajes de estado (carga, errores, confirmaciones). */}
-      {cargando && <p className="mb-4 text-sm text-slate-500">Leyendo configuración del medidor…</p>}
+      {cargando && <p className="mb-4 text-sm text-slate-500">Leyendo la configuración del servidor…</p>}
       {aviso && (
-        <div className={`mb-4 rounded-md border p-3 text-sm ${CLASES_AVISO[aviso.tipo]}`}>
+        <div role="status" className={`mb-4 rounded-md border p-3 text-sm ${CLASES_AVISO[aviso.tipo]}`}>
           {aviso.texto}
         </div>
       )}
 
-      {/* <fieldset disabled> deshabilita de una sola vez todos los controles
-          internos: así se implementa la experiencia de solo lectura. */}
-      <fieldset disabled={soloLectura} className="flex flex-col gap-6">
-        {/* Parámetros generales */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <CampoSelect
-            etiqueta="Transporte"
-            value={config.transporte}
-            onChange={actualizar('transporte')}
-            opciones={OPCIONES.transporte}
-          />
-          <CampoCheckbox etiqueta="Usar RF" checked={config.usarRF} onChange={actualizar('usarRF')} />
-          <CampoSelect
-            etiqueta="Protocolo"
-            value={config.protocolo}
-            onChange={actualizar('protocolo')}
-            opciones={OPCIONES.protocolo}
-          />
-        </div>
+      {/* Sin configuración leída no hay nada que mostrar (el aviso explica por qué). */}
+      {config && (
+        // <fieldset disabled> deshabilita de una sola vez todos los controles internos.
+        <fieldset disabled={soloLectura} className="flex flex-col gap-6">
+          {/* Parámetros generales */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <CampoSelect
+              etiqueta="Transporte"
+              value={protocolo.tipoTransporte}
+              onChange={cambiarProtocolo('tipoTransporte')}
+              opciones={OPCIONES.transporte}
+            />
+            <CampoCheckbox etiqueta="Usar RF" checked={protocolo.usarRF} onChange={cambiarProtocolo('usarRF')} />
+            <CampoSelect
+              etiqueta="Protocolo"
+              value={protocolo.id}
+              onChange={cambiarProtocolo('id')}
+              opciones={OPCIONES.protocolo}
+            />
+          </div>
 
-        {/* Renderizado condicional según el transporte elegido:
-            TCP/IP muestra IP y puerto; SERIAL muestra parámetros del puerto COM. */}
-        {esSerial ? (
-          <Seccion titulo="Parámetros serial">
-            <CampoSelect etiqueta="Com" value={config.com} onChange={actualizar('com')} opciones={OPCIONES.com} />
-            <CampoSelect
-              etiqueta="Baud Rate"
-              value={config.baudRate}
-              onChange={actualizar('baudRate')}
-              opciones={OPCIONES.baudRate}
-            />
-            <CampoSelect
-              etiqueta="Paridad"
-              value={config.paridad}
-              onChange={actualizar('paridad')}
-              opciones={OPCIONES.paridad}
-            />
-            <CampoSelect
-              etiqueta="Bits de Datos"
-              value={config.bitsDatos}
-              onChange={actualizar('bitsDatos')}
-              opciones={OPCIONES.bitsDatos}
-            />
-            <CampoSelect
-              etiqueta="Bits de Paro"
-              value={config.bitsParo}
-              onChange={actualizar('bitsParo')}
-              opciones={OPCIONES.bitsParo}
-            />
-          </Seccion>
-        ) : (
-          <Seccion titulo="Parámetros TCP/IP">
-            <Campo etiqueta="Dirección IP">
-              <input
-                type="text"
-                value={config.dirIP}
-                onChange={actualizar('dirIP')}
-                placeholder="192.168.0.1"
-                className={CLASES_CONTROL}
+          {/* Puerto serial (el único transporte que hoy admite el backend). */}
+          {serial && (
+            <Seccion titulo="Parámetros serial">
+              <CampoSelect etiqueta="Com" value={serial.com} onChange={cambiarSerial('com')} opciones={OPCIONES.com} />
+              <CampoSelect
+                etiqueta="Baud Rate"
+                value={serial.baudRate}
+                onChange={cambiarSerial('baudRate')}
+                opciones={OPCIONES.baudRate}
               />
-            </Campo>
-            <Campo etiqueta="Puerto">
-              <input
-                type="number"
+              <CampoSelect
+                etiqueta="Paridad"
+                value={serial.paridad}
+                onChange={cambiarSerial('paridad')}
+                opciones={OPCIONES.paridad}
+              />
+              <CampoSelect
+                etiqueta="Bits de Datos"
+                value={serial.bitsDatos}
+                onChange={cambiarSerial('bitsDatos')}
+                opciones={OPCIONES.bitsDatos}
+              />
+              <CampoSelect
+                etiqueta="Bits de Paro"
+                value={serial.bitsParo}
+                onChange={cambiarSerial('bitsParo')}
+                opciones={OPCIONES.bitsParo}
+              />
+              <CampoNumero
+                etiqueta="TimeOut del puerto (ms)"
+                ayuda="Lectura y escritura del puerto COM (1 a 120000)."
                 min={1}
-                max={65535}
-                value={config.puerto}
-                onChange={actualizar('puerto')}
-                className={CLASES_CONTROL}
+                max={120000}
+                value={serial.timeout}
+                onChange={cambiarSerial('timeout')}
               />
-            </Campo>
-          </Seccion>
-        )}
+            </Seccion>
+          )}
 
-        {/* Parámetros comunes a ambos transportes */}
-        <Seccion titulo="Parámetros">
-          <Campo etiqueta="TimeOut (ms)">
-            <input
-              type="number"
-              min={0}
-              value={config.timeout}
-              onChange={actualizar('timeout')}
-              className={CLASES_CONTROL}
+          {/* Parámetros del protocolo */}
+          <Seccion titulo="Parámetros">
+            <CampoNumero
+              etiqueta="TimeOut de respuesta (ms)"
+              ayuda="Espera de la respuesta del medidor en cada intento (101 a 120000)."
+              min={101}
+              max={120000}
+              value={protocolo.timeoutRx}
+              onChange={cambiarProtocolo('timeoutRx')}
             />
-          </Campo>
-          <CampoSelect
-            etiqueta="Empaquetado"
-            value={config.empaquetado}
-            onChange={actualizar('empaquetado')}
-            opciones={OPCIONES.empaquetado}
-          />
-          <CampoCheckbox
-            etiqueta="Ver mensajes RxTx"
-            checked={config.verMensajesRxTx}
-            onChange={actualizar('verMensajesRxTx')}
-          />
-        </Seccion>
-      </fieldset>
+            <CampoSelect
+              etiqueta="Empaquetado"
+              value={protocolo.dataPacker}
+              onChange={cambiarProtocolo('dataPacker')}
+              opciones={OPCIONES.empaquetado}
+            />
+            <CampoCheckbox
+              etiqueta="Ver mensajes RxTx (en la bitácora)"
+              checked={protocolo.pubTramasRxTx}
+              onChange={cambiarProtocolo('pubTramasRxTx')}
+            />
+          </Seccion>
+        </fieldset>
+      )}
 
-      {/* Acciones de guardado: solo existen para el Administrador en modo edición. */}
-      {esAdmin && editando && (
+      {/* Acciones de guardado: solo en modo edición. */}
+      {puedeEditar && editando && (
         <div className="mt-6 flex justify-center gap-3 border-t border-slate-200 pt-6">
           <button
             type="button"

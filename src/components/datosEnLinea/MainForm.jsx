@@ -39,8 +39,10 @@ const ROLES_ADMINISTRADOR = [1, 2]
 // Props:
 // - medidor: medidor seleccionado en el catálogo (se reenvía a las pestañas).
 // - usuarioLogueado: usuario autenticado (para permisos por rol).
-// - soloLectura: si es true las pestañas no permiten editar, ni al Administrador.
-function MainForm({ medidor, usuarioLogueado, soloLectura = false }) {
+// Ninguna pestaña usa `soloLectura`: las lecturas no modifican nada y la
+// configuración de Coms y los Puntos de ajuste los editan los administradores
+// también desde "Datos en línea".
+function MainForm({ medidor, usuarioLogueado }) {
   // Nombre de la pestaña actualmente seleccionada dentro del módulo Medidores.
   const [activeTab, setActiveTab] = useState('Coms')
   const esAdmin = ROLES_ADMINISTRADOR.includes(usuarioLogueado?.rolId)
@@ -57,7 +59,7 @@ function MainForm({ medidor, usuarioLogueado, soloLectura = false }) {
       {/* Renderizado condicional de vistas: solo se monta el Tab que coincide
           con la pestaña activa, para no mantener en memoria/DOM los demás. */}
       {activeTab === 'Coms' && (
-        <TabComunicaciones medidor={medidor} usuarioLogueado={usuarioLogueado} soloLectura={soloLectura} />
+        <TabComunicaciones medidor={medidor} usuarioLogueado={usuarioLogueado} />
       )}
       {activeTab === 'Instantáneos' && <TabInstantaneos medidor={medidor} usuarioLogueado={usuarioLogueado} />}
       {activeTab === 'Valores 5M' && <TabValores5M medidor={medidor} usuarioLogueado={usuarioLogueado} />}

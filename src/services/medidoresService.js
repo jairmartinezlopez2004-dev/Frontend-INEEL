@@ -1,8 +1,8 @@
 /**
  * medidoresService.js
  * ---------------------------------------------------------------------------
- * Funciones de acceso al WebService relacionadas con los medidores QP y su
- * configuración de comunicaciones.
+ * Funciones de acceso al WebService relacionadas con los medidores QP.
+ * (La configuración de comunicaciones está en configuracionComsService.js.)
  *
  * Rol en el sistema:
  * Los componentes de React llaman a estas funciones y reciben objetos JS
@@ -16,19 +16,12 @@
  *   PUT  /MedidoresQP/{id}     -> edición (Administrador; 404 si no existe)
  * Cada medidor pertenece a un único controlador RF (`idCtrlRF`), que debe
  * existir; si no, o si el estado no está en el catálogo, el backend responde 400.
- *
- * NOTA: Las rutas de configuración de comunicaciones son provisionales
- * (asumidas). Cuando el backend confirme si serán /Medidores/Configuracion o
- * los métodos LeerSetpoints / ProgramarsetPoints, solo hay que ajustar las
- * constantes RUTAS de este archivo.
  */
-import { apiGet, apiPost, apiPut } from './api'
+import { apiPost, apiPut } from './api'
 
 // Rutas del WebService usadas en este módulo (relativas a la URL base).
 const RUTAS = {
   medidores: '/MedidoresQP',
-  leerConfiguracion: '/Medidores/Configuracion', // Provisional (LeerSetpoints)
-  guardarConfiguracion: '/Medidores/Configuracion', // Provisional (ProgramarsetPoints)
 }
 
 // Límites de longitud de la tabla MedidorQP (varchar en la base de datos).
@@ -94,35 +87,4 @@ export async function crearMedidor(datos) {
  */
 export async function actualizarMedidor(id, datos) {
   return parsearMedidor(await apiPut(`${RUTAS.medidores}/${id}`, aCuerpo(datos)))
-}
-
-/**
- * Lee la configuración de comunicaciones actual de un medidor.
- * Se espera que la posición 2 del DTO traiga un objeto JSON con los campos
- * del formulario (ver CONFIG_COMS_DEFAULT en ConfiguracionComunicaciones.jsx).
- *
- * @param {string|number} idMedidor - Identificador del medidor (dirRed).
- */
-export async function leerConfiguracionComs(idMedidor, { signal } = {}) {
-  const { datos } = await apiGet(
-    `${RUTAS.leerConfiguracion}?id=${encodeURIComponent(idMedidor)}`,
-    { signal },
-  )
-  return datos
-}
-
-/**
- * Envía (programa) la configuración de comunicaciones de un medidor.
- * Solo debe invocarse desde la UI cuando el usuario es Administrador.
- *
- * @param {string|number} idMedidor - Identificador del medidor (dirRed).
- * @param {object} configuracion - Objeto con los valores del formulario.
- * @returns {Promise<string>} Mensaje de confirmación del WebService.
- */
-export async function guardarConfiguracionComs(idMedidor, configuracion) {
-  const { mensaje } = await apiPost(RUTAS.guardarConfiguracion, {
-    id: idMedidor,
-    ...configuracion,
-  })
-  return mensaje
 }

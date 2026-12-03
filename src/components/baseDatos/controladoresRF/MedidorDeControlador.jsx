@@ -18,9 +18,8 @@ import { ArrowLeft } from 'lucide-react'
 // Props:
 // - idControlador / idMedidor: IDs numéricos tomados de la URL.
 // - usuarioLogueado: usuario autenticado (para los permisos de las pestañas).
-// - soloLectura: si es true las pestañas no permiten editar ("Datos en línea").
 // - onVolver: callback para regresar al controlador.
-export default function MedidorDeControlador({ idControlador, idMedidor, usuarioLogueado, soloLectura, onVolver }) {
+export default function MedidorDeControlador({ idControlador, idMedidor, usuarioLogueado, onVolver }) {
   // { controlador, medidor } una vez leídos; null mientras se cargan.
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState(null)
@@ -65,7 +64,6 @@ export default function MedidorDeControlador({ idControlador, idMedidor, usuario
     <DetalleMedidor
       medidor={datos.medidor}
       usuarioLogueado={usuarioLogueado}
-      soloLectura={soloLectura}
       textoVolver={`Volver a ${datos.controlador.nombre}`}
       onVolver={onVolver}
     />
