@@ -1,7 +1,7 @@
 /**
  * ConsultaBitacora.jsx
  * ---------------------------------------------------------------------------
- * Módulo "Bitácora" de Base de Datos (configuración): muestra el log del
+ * Módulo "Bitácora API" de Base de Datos (configuración): muestra el log del
  * backend para revisar los movimientos del sistema (inicios de sesión,
  * consultas, cambios en la base de datos, conexiones al medidor y errores).
  *
@@ -103,7 +103,7 @@ export default function ConsultaBitacora() {
       <form onSubmit={consultar} className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <TituloSeccion
           Icono={ScrollText}
-          titulo="Bitácora"
+          titulo="Bitácora API"
           subtitulo="Movimientos registrados por el sistema: inicios de sesión, consultas, cambios y errores."
         />
         <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
@@ -168,7 +168,7 @@ export default function ConsultaBitacora() {
                 {resultado.total === 1 ? 'entrada' : 'entradas'} del {rangoConsultado}
               </>
             ) : (
-              `Bitácora del ${rangoConsultado}`
+              `Bitácora API del ${rangoConsultado}`
             )}
           </p>
           {totalPaginas > 1 && (

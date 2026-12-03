@@ -31,7 +31,7 @@ const NAV_ITEMS = [
   // Solo visible para el Administrador (ver prop esAdmin).
   { ruta: 'usuarios', Icono: Users, label: 'Usuarios', soloAdmin: true },
   // Solo visible para el SuperAdministrador (ver prop esSuperAdmin).
-  { ruta: 'bitacora', Icono: ScrollText, label: 'Bitácora', soloSuperAdmin: true },
+  { ruta: 'bitacora', Icono: ScrollText, label: 'Bitácora API', soloSuperAdmin: true },
   // Solo aparece donde `rutasVisibles` la incluye (opción Perfiles 5 Minutales).
   { ruta: 'mediciones', Icono: ChartLine, label: 'Mediciones 5 minutales', soloSiVisible: true },
   // Solo aparece en la opción Eventos registrados.
@@ -62,7 +62,7 @@ export default function Sidebar({ rutaBase, isOpen, esAdmin, esSuperAdmin, rutas
           {/* Regresa a la vista principal "¿Consultar datos por medio de?:". */}
           <Link
             to="/"
-            className="mb-3 flex w-full items-center gap-2 rounded-md border border-slate-700 px-3 py-2 text-left text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
+            className="mb-3 flex w-full items-center gap-2 rounded-md bg-azul-700 px-3 py-2 text-left text-sm font-semibold text-white transition-colors hover:bg-azul-800 hover:shadow-md"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             Tipo de consulta

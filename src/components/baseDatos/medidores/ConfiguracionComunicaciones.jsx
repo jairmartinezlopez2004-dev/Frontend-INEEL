@@ -284,7 +284,7 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
               setEditando(true)
               setAviso(null)
             }}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-azul-700 px-4 py-2 text-sm font-semibold text-azul-700 transition-colors hover:bg-azul-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-azul-700 px-6 py-2 font-semibold text-white transition-colors hover:bg-azul-800 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Pencil className="h-4 w-4" aria-hidden="true" />
             Editar
