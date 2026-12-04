@@ -20,11 +20,15 @@
  *   Cada celda toma el peor resultado de sus fases y corridas del día (el
  *   detalle sale al pasar el cursor) y el encabezado del controlador el peor
  *   de todas sus celdas.
+ * - Botón «Ver logs»: abre VentanaLogRecolector con el archivo de log, en
+ *   crudo, que escribió el programa recolector ese mismo día.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { ClipboardCheck } from 'lucide-react'
+import { ClipboardCheck, FileText } from 'lucide-react'
 import TituloSeccion from '../../common/TituloSeccion'
 import { claseControl } from '../../common/clasesFormulario'
+import { BotonPrimario } from '../../common/Botones'
+import VentanaLogRecolector from './VentanaLogRecolector'
 import {
   obtenerFechasRecoleccion,
   obtenerResumenRecoleccion,
@@ -112,6 +116,8 @@ export default function BitacoraRecoleccion() {
   const [filas, setFilas] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
+  // Ventana «Ver logs» (log crudo del recolector del día elegido).
+  const [verLogs, setVerLogs] = useState(false)
 
   // Días con recolección; se elige el más reciente.
   useEffect(() => {
@@ -174,16 +180,21 @@ export default function BitacoraRecoleccion() {
             titulo="Bitácora de Recolección"
             subtitulo="Estado de actualización de los perfiles 5 minutales de cada medidor."
           />
-          <label className="flex w-56 flex-col gap-1.5 text-sm font-medium text-slate-700">
-            Día
-            <select value={fecha} onChange={cambiarFecha} disabled={!fechas?.length} className={claseControl()}>
-              {fechas?.map((f) => (
-                <option key={f} value={f}>
-                  {formatearFecha(f)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex items-end gap-3">
+            <label className="flex w-56 flex-col gap-1.5 text-sm font-medium text-slate-700">
+              Día
+              <select value={fecha} onChange={cambiarFecha} disabled={!fechas?.length} className={claseControl()}>
+                {fechas?.map((f) => (
+                  <option key={f} value={f}>
+                    {formatearFecha(f)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <BotonPrimario Icono={FileText} onClick={() => setVerLogs(true)} disabled={!fecha} className="py-2.5">
+              Ver logs
+            </BotonPrimario>
+          </div>
         </div>
 
         {error && (
@@ -241,6 +252,8 @@ export default function BitacoraRecoleccion() {
           <TablaControlador key={ctrl.id} ctrl={ctrl} />
         ))}
       </div>
+
+      {verLogs && <VentanaLogRecolector fecha={fecha} onCerrar={() => setVerLogs(false)} />}
     </div>
   )
 }

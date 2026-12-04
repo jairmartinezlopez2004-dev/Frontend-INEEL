@@ -79,9 +79,11 @@ export class ApiError extends Error {
  * @param {string} [opciones.method='GET'] - Verbo HTTP.
  * @param {object} [opciones.body] - Objeto que se enviará como JSON.
  * @param {AbortSignal} [opciones.signal] - Para cancelar la petición al desmontar el componente.
- * @returns {Promise<any>} Cuerpo JSON de la respuesta (null si viene vacío).
+ * @param {boolean} [opciones.comoTexto=false] - true para endpoints que responden texto plano
+ *   (p. ej. los logs del recolector): devuelve el cuerpo tal cual en vez de interpretarlo como JSON.
+ * @returns {Promise<any>} Cuerpo JSON de la respuesta (null si viene vacío), o el texto si `comoTexto`.
  */
-export async function peticion(ruta, { method = 'GET', body, signal } = {}) {
+export async function peticion(ruta, { method = 'GET', body, signal, comoTexto = false } = {}) {
   let res
   try {
     // Si hay sesión iniciada, se adjunta el token JWT para los endpoints protegidos.
@@ -134,7 +136,7 @@ export async function peticion(ruta, { method = 'GET', body, signal } = {}) {
     throw new ApiError(mensaje, { httpStatus: res.status, datos })
   }
 
-  return datos
+  return comoTexto ? texto : datos
 }
 
 // Atajos de conveniencia para los verbos más usados.
