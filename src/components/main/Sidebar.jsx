@@ -16,7 +16,7 @@
 import { Link, NavLink } from 'react-router'
 // Íconos de la librería Lucide (los mismos del resto del sistema).
 import {
-  ArrowLeft, BellRing, ChartLine, ClipboardCheck, Cpu, Layers, Network, Radio, Ruler, ScrollText, TriangleAlert, Users,
+  ArrowLeft, BellRing, ChartLine, ClipboardCheck, Cpu, FolderCog, Layers, Network, Radio, Ruler, ScrollText, TriangleAlert, Users,
 } from 'lucide-react'
 
 // Catálogo estático de opciones del menú lateral (segmento de ruta, ícono y etiqueta visible).
@@ -34,6 +34,7 @@ const NAV_ITEMS = [
   { ruta: 'bitacora', Icono: ScrollText, label: 'Bitácora API', soloSuperAdmin: true },
   // SuperAdministrador y Administrador (ver prop esAdmin).
   { ruta: 'bitacora-recoleccion', Icono: ClipboardCheck, label: 'Bitácora de Recolección', soloAdmin: true },
+  { ruta: 'configuracion-recolector', Icono: FolderCog, label: 'Configuración del recolector', soloAdmin: true },
   // Solo aparece donde `rutasVisibles` la incluye (opción Perfiles 5 Minutales).
   { ruta: 'mediciones', Icono: ChartLine, label: 'Mediciones 5 minutales', soloSiVisible: true },
   // Solo aparece en la opción Eventos registrados.

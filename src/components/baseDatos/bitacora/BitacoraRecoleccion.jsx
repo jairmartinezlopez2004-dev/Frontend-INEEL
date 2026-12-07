@@ -21,7 +21,9 @@
  *   detalle sale al pasar el cursor) y el encabezado del controlador el peor
  *   de todas sus celdas.
  * - Botón «Ver logs»: abre VentanaLogRecolector con el archivo de log, en
- *   crudo, que escribió el programa recolector ese mismo día.
+ *   crudo, que escribió el programa recolector; abre en el día elegido aquí
+ *   (si tiene log) y la ventana tiene su propio selector con los días que
+ *   tienen archivo.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { ClipboardCheck, FileText } from 'lucide-react'
@@ -191,7 +193,7 @@ export default function BitacoraRecoleccion() {
                 ))}
               </select>
             </label>
-            <BotonPrimario Icono={FileText} onClick={() => setVerLogs(true)} disabled={!fecha} className="py-2.5">
+            <BotonPrimario Icono={FileText} onClick={() => setVerLogs(true)} className="py-2.5">
               Ver logs
             </BotonPrimario>
           </div>
@@ -253,7 +255,7 @@ export default function BitacoraRecoleccion() {
         ))}
       </div>
 
-      {verLogs && <VentanaLogRecolector fecha={fecha} onCerrar={() => setVerLogs(false)} />}
+      {verLogs && <VentanaLogRecolector fechaInicial={fecha} onCerrar={() => setVerLogs(false)} />}
     </div>
   )
 }

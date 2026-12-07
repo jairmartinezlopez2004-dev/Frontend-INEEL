@@ -25,8 +25,8 @@
  *   Los módulos de configuración son: controladores-rf, eventos,
  *   unidades, puntos-io, grupos-funcionales-io,
  *   grupos-electricos-io, usuarios (solo Administrador), bitacora (solo
- *   SuperAdministrador) y bitacora-recoleccion (SuperAdministrador y
- *   Administrador).
+ *   SuperAdministrador), bitacora-recoleccion y configuracion-recolector
+ *   (SuperAdministrador y Administrador).
  * - Guarda el estado global de la UI: usuario autenticado y visibilidad del
  *   menú lateral, que se pasan como props a los componentes que los usan.
  */
@@ -39,6 +39,7 @@ import AvisoExpiracionSesion from './components/auth/AvisoExpiracionSesion'
 import GestionUsuarios from './components/baseDatos/usuarios/GestionUsuarios'
 import ConsultaBitacora from './components/baseDatos/bitacora/ConsultaBitacora'
 import BitacoraRecoleccion from './components/baseDatos/bitacora/BitacoraRecoleccion'
+import ConfiguracionRecolector from './components/baseDatos/bitacora/ConfiguracionRecolector'
 import GestionControladoresRF from './components/baseDatos/controladoresRF/GestionControladoresRF'
 import GestionEventos from './components/baseDatos/eventos/GestionEventos'
 import GestionEventosRegistrados from './components/eventosReg/GestionEventosRegistrados'
@@ -198,6 +199,8 @@ function App() {
           {esSuperAdmin && <Route path="bitacora" element={<ConsultaBitacora />} />}
           {/* Bitácora de Recolección (tabla ResumenRecoleccion): SuperAdministrador y Administrador. */}
           {esAdmin && <Route path="bitacora-recoleccion" element={<BitacoraRecoleccion />} />}
+          {/* Configuración del recolector (carpeta de logs): SuperAdministrador y Administrador. */}
+          {esAdmin && <Route path="configuracion-recolector" element={<ConfiguracionRecolector />} />}
           {/* Módulo desconocido (o sin permiso): se regresa a Controladores RF. */}
           <Route path="*" element={<Navigate to="/configuracion/controladores-rf" replace />} />
         </Route>
