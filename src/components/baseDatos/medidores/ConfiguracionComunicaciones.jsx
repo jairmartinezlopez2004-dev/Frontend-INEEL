@@ -18,6 +18,10 @@
  *   conservan tal como están en el archivo.
  * - Lo guardado se aplica en la siguiente operación con un medidor
  *   (conectar, sincronizar o lectura en línea), sin reiniciar la API.
+ * - Si cambian el Empaquetado o el Protocolo, antes de guardar se pide
+ *   confirmación (ConfirmDialog): un valor que no coincide con el del medidor
+ *   hace que TODAS las lecturas salgan incorrectas (pasó el 3-dic-2026 con
+ *   Empaquetado en BigEndian; el medidor usa LittleEndian).
  */
 import { useEffect, useState } from 'react'
 import { Pencil, Settings2 } from 'lucide-react'
@@ -28,6 +32,7 @@ import {
   leerTransporte,
 } from '../../../services/configuracionComsService'
 import TituloSeccion from '../../common/TituloSeccion'
+import ConfirmDialog from '../../common/ConfirmDialog'
 import { claseControl } from '../../common/clasesFormulario'
 
 // Catálogos de opciones de los <select>: { valor, etiqueta }. Los valores son
@@ -155,6 +160,16 @@ function Seccion({ titulo, children }) {
   )
 }
 
+// Campos del protocolo que se confirman antes de guardar (afectan las
+// lecturas de todos los medidores): campo -> { nombre, catálogo }.
+const CAMPOS_CRITICOS = {
+  dataPacker: { nombre: 'Empaquetado', opciones: OPCIONES.empaquetado },
+  id: { nombre: 'Protocolo', opciones: OPCIONES.protocolo },
+}
+
+// Etiqueta legible de un valor según su catálogo (o el valor tal cual).
+const etiquetaDe = (opciones, valor) => opciones.find((op) => op.valor === valor)?.etiqueta ?? String(valor)
+
 // Estilos de la caja de aviso según su tipo.
 const CLASES_AVISO = {
   error: 'border-red-200 bg-red-50 text-red-700',
@@ -179,6 +194,8 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
   const [guardando, setGuardando] = useState(false)
   const [editando, setEditando] = useState(false)
   const [aviso, setAviso] = useState(null) // { tipo: 'error' | 'exito' | 'info', texto }
+  // Cambios críticos en espera de confirmación: [{ nombre, antes, despues }] o null.
+  const [cambiosCriticos, setCambiosCriticos] = useState(null)
 
   // Lectura inicial de los dos archivos. AbortController cancela las
   // peticiones si el usuario sale de la vista antes de que respondan.
@@ -219,8 +236,9 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
     setAviso(null)
   }
 
-  // Guarda solo los archivos que cambiaron (cada PUT reemplaza el archivo completo).
-  const guardar = async (e) => {
+  // «Guardar»: si cambió el Empaquetado o el Protocolo pide confirmación;
+  // si no, guarda directo.
+  const guardar = (e) => {
     e.preventDefault()
     if (!puedeEditar || !config) return
 
@@ -232,6 +250,29 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
       return
     }
 
+    const criticos = Object.entries(CAMPOS_CRITICOS)
+      .filter(([campo]) => config.protocolo[campo] !== configGuardada.protocolo[campo])
+      .map(([campo, { nombre, opciones }]) => ({
+        nombre,
+        antes: etiquetaDe(opciones, configGuardada.protocolo[campo]),
+        despues: etiquetaDe(opciones, config.protocolo[campo]),
+      }))
+    if (criticos.length > 0) {
+      setCambiosCriticos(criticos)
+      return
+    }
+    ejecutarGuardado(cambioProtocolo, cambioTransporte)
+  }
+
+  // Confirmación aceptada: se guarda (el protocolo cambió seguro; el transporte, si cambió).
+  const confirmarCambiosCriticos = () => {
+    setCambiosCriticos(null)
+    const cambioTransporte = JSON.stringify(config.transporte) !== JSON.stringify(configGuardada.transporte)
+    ejecutarGuardado(true, cambioTransporte)
+  }
+
+  // Guarda solo los archivos que cambiaron (cada PUT reemplaza el archivo completo).
+  const ejecutarGuardado = async (cambioProtocolo, cambioTransporte) => {
     setGuardando(true)
     setAviso(null)
     // Se actualiza lo ya guardado paso a paso: si el segundo PUT falla, el
@@ -405,6 +446,34 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
           </button>
         </div>
       )}
+
+      {/* Confirmación de cambios que afectan las lecturas de todos los medidores. */}
+      <ConfirmDialog
+        abierto={cambiosCriticos !== null}
+        titulo={
+          cambiosCriticos?.length === 1
+            ? `¿Cambiar el ${cambiosCriticos[0].nombre.toLowerCase()}?`
+            : '¿Cambiar el empaquetado y el protocolo?'
+        }
+        mensaje={
+          <>
+            <ul className="mb-3 space-y-1">
+              {cambiosCriticos?.map((c) => (
+                <li key={c.nombre}>
+                  <span className="font-semibold text-slate-800">{c.nombre}:</span> {c.antes} → {c.despues}
+                </li>
+              ))}
+            </ul>
+            <p>
+              Este cambio afecta las lecturas de <span className="font-semibold">todos los medidores</span>. Si no
+              coincide con el del medidor, todos los valores se leerán incorrectos.
+            </p>
+          </>
+        }
+        textoConfirmar="Sí, guardar"
+        onConfirmar={confirmarCambiosCriticos}
+        onCancelar={() => setCambiosCriticos(null)}
+      />
     </form>
   )
 }
