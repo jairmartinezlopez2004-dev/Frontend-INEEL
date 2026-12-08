@@ -15,7 +15,7 @@
  *   como «—». Si el backend responde 503 con algunos valores, se muestran y
  *   el mensaje indica qué falló.
  * - P y PR llegan de la DLL sin escalar, en W y VAr (con 120 V y 2 A llegan
- *   ~240); la tabla los muestra en kW y kVAr, como pidió el usuario.
+ *   ~240); la tabla los muestra tal como llegan, en W y VAr (sin convertir a kW), con 3 decimales.
  *
  * Convención del diagrama (la del visor de escritorio anterior, acordada con
  * el backend):
@@ -55,7 +55,7 @@ const COLOR_VOLTAJE = '#60a5fa'
 const COLOR_CORRIENTE = '#f87171'
 
 // Filas de la tabla, por grupo: campo de la respuesta, símbolo, descripción,
-// unidad, decimales y, si aplica, factor para convertir la unidad.
+// unidad y decimales.
 const GRUPOS = [
   {
     titulo: 'Magnitudes',
@@ -67,15 +67,15 @@ const GRUPOS = [
   {
     titulo: 'Potencia',
     filas: [
-      { campo: 'potenciaActiva', simbolo: 'P', nombre: 'Potencia activa', unidad: 'kW', decimales: 3, factor: 1 / 1000 },
-      { campo: 'potenciaReactiva', simbolo: 'Q', nombre: 'Potencia reactiva', unidad: 'kVAr', decimales: 3, factor: 1 / 1000 },
+      { campo: 'potenciaActiva', simbolo: 'P', nombre: 'Potencia activa', unidad: 'W', decimales: 3 },
+      { campo: 'potenciaReactiva', simbolo: 'Q', nombre: 'Potencia reactiva', unidad: 'VAr', decimales: 3 },
       { campo: 'factorPotencia', simbolo: 'FP', nombre: 'Factor de potencia', unidad: '', decimales: 5 },
     ],
   },
   {
     titulo: 'Ángulos',
     filas: [
-      { campo: 'anguloFactorPotencia', simbolo: 'φ', nombre: 'Ángulo del FP', unidad: '°', decimales: 2 },
+      { campo: 'anguloFactorPotencia', simbolo: 'φ', nombre: 'Ángulo de Desfase', unidad: '°', decimales: 2 },
       { campo: 'anguloVoltaje', simbolo: 'θV', nombre: 'Ángulo del voltaje', unidad: '°', decimales: 1 },
       { campo: 'anguloCorriente', simbolo: 'θI', nombre: 'Ángulo de la corriente', unidad: '°', decimales: 1 },
     ],
@@ -85,6 +85,14 @@ const GRUPOS = [
 // Cuadrante que calcula el backend (1..4) en números romanos.
 const ROMANOS = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' }
 
+// Tipo de carga que calcula el backend, sin la palabra «Consumo» (como pidió el
+// usuario): «Consumo capacitivo» -> «Capacitivo», «Consumo inductivo» -> «Inductivo».
+// Los demás («Generación…», «Sin carga», «Sin lectura») se muestran tal cual.
+function textoTipoCarga(tipo) {
+  if (!tipo) return ''
+  const sinConsumo = tipo.replace(/^Consumo\s+/i, '')
+  return sinConsumo.charAt(0).toUpperCase() + sinConsumo.slice(1)
+}
 
 // Estilos del mensaje de resultado según el estado de la lectura.
 const CLASES_ESTADO = {
@@ -286,10 +294,11 @@ function TabFasores({ medidor }) {
     }
   }
 
-  // Valor de un campo de una fase, convertido y con sus decimales, o «—» si no llegó.
+  // Valor de un campo de una fase con sus decimales, o «—» si no llegó.
   const mostrar = (fase, fila) => {
     const valor = lectura?.fases[fase]?.[fila.campo]
-    return esNumero(valor) ? (valor * (fila.factor ?? 1)).toFixed(fila.decimales) : '—'
+    if (!esNumero(valor)) return '—'
+    return valor.toFixed(fila.decimales)
   }
 
   return (
@@ -377,7 +386,7 @@ function TabFasores({ medidor }) {
                         <span className="block font-mono text-base font-bold text-slate-800">
                           {ROMANOS[d?.cuadrante] ?? '—'}
                         </span>
-                        <span className="block text-xs leading-snug text-slate-500">{d?.tipo || ''}</span>
+                        <span className="block text-xs leading-snug text-slate-500">{textoTipoCarga(d?.tipo)}</span>
                       </td>
                     )
                   })}
@@ -406,7 +415,7 @@ function TabFasores({ medidor }) {
               </span>
             </div>
             <p className="mt-2 text-center text-[11px] text-slate-400">
-              Ángulos en sentido horario desde VA (0°). Las flechas tienen largo fijo: solo indican el ángulo.
+              Ángulos en secuencia positiva.
             </p>
           </section>
         </div>

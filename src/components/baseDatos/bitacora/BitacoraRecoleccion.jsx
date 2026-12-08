@@ -16,7 +16,7 @@
  *   controladores tienen todos sus medidores actualizados. Debajo, una tabla
  *   por controlador: filas = medidores (con la hora de inicio y la duración
  *   de cada corrida), columnas = variables, un cuadro de color por celda.
- * - Colores: verde = Completo, naranja = Incompleto, rojo = Sin datos.
+ * - Colores: verde = Completo, amarillo = Incompleto, rojo = Sin datos.
  *   Cada celda toma el peor resultado de sus fases y corridas del día (el
  *   detalle sale al pasar el cursor) y el encabezado del controlador el peor
  *   de todas sus celdas.
@@ -37,10 +37,11 @@ import {
 } from '../../../services/resumenRecoleccionService'
 
 // Resultados posibles, del mejor al peor (`gravedad` sirve para tomar el peor).
+// `texto` es el color de la letra sobre `barra` (oscura sobre el amarillo, que con blanco no se lee).
 const RESULTADOS = {
-  Completo: { nombre: 'Completo', gravedad: 0, cuadro: 'bg-verde-500', barra: 'bg-verde-600' },
-  Incompleto: { nombre: 'Incompleto', gravedad: 1, cuadro: 'bg-orange-500', barra: 'bg-orange-500' },
-  SinDatos: { nombre: 'Sin datos', gravedad: 2, cuadro: 'bg-red-600', barra: 'bg-red-600' },
+  Completo: { nombre: 'Completo', gravedad: 0, cuadro: 'bg-verde-500', barra: 'bg-verde-600', texto: 'text-white' },
+  Incompleto: { nombre: 'Incompleto', gravedad: 1, cuadro: 'bg-yellow-400', barra: 'bg-yellow-400', texto: 'text-slate-900' },
+  SinDatos: { nombre: 'Sin datos', gravedad: 2, cuadro: 'bg-red-600', barra: 'bg-red-600', texto: 'text-white' },
 }
 // Un valor desconocido se trata como el peor caso para no ocultar un problema.
 const resultadoDe = (clave) => RESULTADOS[clave] ?? RESULTADOS.SinDatos
@@ -309,7 +310,7 @@ function TablaControlador({ ctrl }) {
   const resultado = resultadoDe(ctrl.resultado)
   return (
     <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-      <header className={`px-5 py-3 font-semibold text-white ${resultado.barra}`}>Controlador: {ctrl.nombre}</header>
+      <header className={`px-5 py-3 font-semibold ${resultado.texto} ${resultado.barra}`}>Controlador: {ctrl.nombre}</header>
       <div className="overflow-x-auto">
         <table className="min-w-full text-sm">
           <thead className="border-b-2 border-verde-500 bg-verde-50">
