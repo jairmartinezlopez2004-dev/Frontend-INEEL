@@ -13,9 +13,12 @@
  *   pueden pulsar "Editar", cambiar los campos y "Guardar" o "Cancelar", también
  *   desde "Datos en línea". TabComunicaciones no la muestra al rol Usuario,
  *   porque el backend le responde 403.
- * - Por ahora el backend solo admite transporte serial (el dispositivo RF va
- *   conectado por COM); Ethernet aparece deshabilitado y sus parámetros se
- *   conservan tal como están en el archivo.
+ * - Transporte: serial (dispositivo RF conectado por COM; parámetros serial)
+ *   o Ethernet (backend 514cd8f: la API se conecta a la dirIP de cada medidor
+ *   con el puerto y timeout de los parámetros Ethernet). Solo se muestran los
+ *   parámetros del transporte elegido; los del otro se conservan tal cual.
+ *   Con Ethernet no hay dispositivo RF: «Usar RF» se desmarca y se bloquea
+ *   (la API rechaza Ethernet con UsarRF = true).
  * - Lo guardado se aplica en la siguiente operación con un medidor
  *   (conectar, sincronizar o lectura en línea), sin reiniciar la API.
  * - Si cambian el Empaquetado o el Protocolo, antes de guardar se pide
@@ -40,7 +43,7 @@ import { claseControl } from '../../common/clasesFormulario'
 const OPCIONES = {
   transporte: [
     { valor: 1, etiqueta: 'Serial' },
-    { valor: 2, etiqueta: 'Ethernet (no disponible)', deshabilitada: true },
+    { valor: 2, etiqueta: 'Ethernet' },
   ],
   protocolo: [
     { valor: 1, etiqueta: 'ComsCEC' },
@@ -69,6 +72,9 @@ const OPCIONES = {
     { valor: 4, etiqueta: 'ByteAndWordSwap' },
   ],
 }
+
+// Valor de tipoTransporte para Ethernet (1 = serial).
+const TRANSPORTE_ETHERNET = 2
 
 // Agrega al catálogo el valor actual si no está (p. ej. COM25 o 4800 baudios
 // escritos a mano en el archivo), para no perderlo ni mostrar otro.
@@ -117,7 +123,23 @@ function CampoSelect({ etiqueta, ayuda, value, onChange, opciones }) {
   )
 }
 
-// Campo numérico (milisegundos).
+// Campo de texto (p. ej. una IP).
+function CampoTexto({ etiqueta, ayuda, value, onChange, placeholder }) {
+  return (
+    <Campo etiqueta={etiqueta} ayuda={ayuda}>
+      <input
+        type="text"
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        spellCheck={false}
+        className={`${CLASES_CONTROL} font-mono`}
+      />
+    </Campo>
+  )
+}
+
+// Campo numérico (milisegundos o puerto).
 function CampoNumero({ etiqueta, ayuda, value, onChange, min, max }) {
   return (
     <Campo etiqueta={etiqueta} ayuda={ayuda}>
@@ -134,16 +156,19 @@ function CampoNumero({ etiqueta, ayuda, value, onChange, min, max }) {
 }
 
 // Checkbox controlado con etiqueta a la derecha.
-function CampoCheckbox({ etiqueta, checked, onChange }) {
+// `deshabilitado` lo bloquea aunque el formulario esté en edición; `ayuda` explica por qué.
+function CampoCheckbox({ etiqueta, checked, onChange, deshabilitado = false, ayuda }) {
   return (
-    <label className="flex items-center gap-2 pt-6">
+    <label className="flex flex-wrap items-center gap-2 pt-6">
       <input
         type="checkbox"
         checked={Boolean(checked)}
+        disabled={deshabilitado}
         onChange={(e) => onChange(e.target.checked)}
         className="h-4 w-4 rounded border-slate-300 text-azul-700 focus:ring-2 focus:ring-azul-600 disabled:cursor-not-allowed"
       />
       <span className="text-sm font-semibold text-slate-900">{etiqueta}</span>
+      {ayuda && <span className="w-full text-xs text-slate-500">{ayuda}</span>}
     </label>
   )
 }
@@ -223,6 +248,21 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
   // Setters de cada parte de la configuración.
   const cambiarProtocolo = (campo) => (valor) =>
     setConfig((prev) => ({ ...prev, protocolo: { ...prev.protocolo, [campo]: valor } }))
+  // Al elegir Ethernet se desmarca «Usar RF» (no hay dispositivo RF).
+  const cambiarTransporte = (valor) =>
+    setConfig((prev) => ({
+      ...prev,
+      protocolo: {
+        ...prev.protocolo,
+        tipoTransporte: valor,
+        usarRF: valor === TRANSPORTE_ETHERNET ? false : prev.protocolo.usarRF,
+      },
+    }))
+  const cambiarEthernet = (campo) => (valor) =>
+    setConfig((prev) => ({
+      ...prev,
+      transporte: { ...prev.transporte, ethernetParams: { ...prev.transporte.ethernetParams, [campo]: valor } },
+    }))
   const cambiarSerial = (campo) => (valor) =>
     setConfig((prev) => ({
       ...prev,
@@ -304,6 +344,8 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
 
   const protocolo = config?.protocolo
   const serial = config?.transporte?.serialParams
+  const ethernet = config?.transporte?.ethernetParams
+  const esEthernet = protocolo?.tipoTransporte === TRANSPORTE_ETHERNET
   // El formulario solo es editable en modo edición y sin peticiones en curso.
   const soloLectura = !puedeEditar || !editando || guardando || cargando || !config
 
@@ -350,10 +392,16 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
             <CampoSelect
               etiqueta="Transporte"
               value={protocolo.tipoTransporte}
-              onChange={cambiarProtocolo('tipoTransporte')}
+              onChange={cambiarTransporte}
               opciones={OPCIONES.transporte}
             />
-            <CampoCheckbox etiqueta="Usar RF" checked={protocolo.usarRF} onChange={cambiarProtocolo('usarRF')} />
+            <CampoCheckbox
+              etiqueta="Usar RF"
+              checked={protocolo.usarRF}
+              onChange={cambiarProtocolo('usarRF')}
+              deshabilitado={esEthernet}
+              ayuda={esEthernet ? 'No aplica con Ethernet.' : undefined}
+            />
             <CampoSelect
               etiqueta="Protocolo"
               value={protocolo.id}
@@ -362,8 +410,8 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
             />
           </div>
 
-          {/* Puerto serial (el único transporte que hoy admite el backend). */}
-          {serial && (
+          {/* Parámetros del transporte elegido: serial o Ethernet. */}
+          {!esEthernet && serial && (
             <Seccion titulo="Parámetros serial">
               <CampoSelect etiqueta="Com" value={serial.com} onChange={cambiarSerial('com')} opciones={OPCIONES.com} />
               <CampoSelect
@@ -397,6 +445,34 @@ export default function ConfiguracionComunicaciones({ puedeEditar = false }) {
                 max={120000}
                 value={serial.timeout}
                 onChange={cambiarSerial('timeout')}
+              />
+            </Seccion>
+          )}
+
+          {esEthernet && ethernet && (
+            <Seccion titulo="Parámetros Ethernet">
+              <CampoTexto
+                etiqueta="IP inicial"
+                ayuda="Al conectar, el servidor usa la dirección IP registrada de cada medidor."
+                placeholder="000.000.000.000"
+                value={ethernet.ip}
+                onChange={cambiarEthernet('ip')}
+              />
+              <CampoNumero
+                etiqueta="Puerto TCP"
+                ayuda="El mismo para todos los medidores (1 a 65535)."
+                min={1}
+                max={65535}
+                value={ethernet.port}
+                onChange={cambiarEthernet('port')}
+              />
+              <CampoNumero
+                etiqueta="TimeOut de conexión (ms)"
+                ayuda="Espera de la conexión Ethernet (1 a 120000)."
+                min={1}
+                max={120000}
+                value={ethernet.timeout}
+                onChange={cambiarEthernet('timeout')}
               />
             </Seccion>
           )}

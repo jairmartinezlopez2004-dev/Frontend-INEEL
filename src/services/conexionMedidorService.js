@@ -9,7 +9,7 @@
  *     -> 404 { mensaje }                     no existe el medidor
  *
  * Lo puede usar cualquier usuario con sesión (el backend responde 401 sin
- * sesión). La conexión es por puerto serial (con RF si así
+ * sesión). La conexión es por puerto serial o Ethernet (con RF si así
  * está configurado); el puerto COM, los baudios y el timeout no se envían: el
  * backend los lee de Jsons/TransporteConfig.json y Jsons/ProtocoloConfig.json,
  * y toma dirRed y dirRF del medidor en la base de datos.

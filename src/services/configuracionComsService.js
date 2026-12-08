@@ -6,7 +6,7 @@
  * Es GLOBAL, no por medidor: el backend la guarda en dos archivos que usa la
  * DLL para hablar con cualquier medidor:
  *   - Jsons/ProtocoloConfig.json  -> GET/PUT /ConfiguracionComs/protocolo
- *       { id (1 ComsCEC, 2 Modbus RTU), tipoTransporte (1 serial), dataPacker (0..4),
+ *       { id (1 ComsCEC, 2 Modbus RTU), tipoTransporte (1 serial, 2 Ethernet), dataPacker (0..4),
  *         usarRF, pubTramasRxTx, timeoutRx (ms) }
  *   - Jsons/TransporteConfig.json -> GET/PUT /ConfiguracionComs/transporte
  *       { serialParams: { com, baudRate, paridad, bitsDatos, bitsParo, timeout },

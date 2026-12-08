@@ -2,8 +2,8 @@
  * ConexionMedidor.jsx
  * ---------------------------------------------------------------------------
  * Tarjeta "Conexión con el medidor" de la pestaña Coms, con dos operaciones:
- * - "Conectar": el backend intenta la conexión con el medidor por el puerto
- *   serial y responde si se logró.
+ * - "Conectar": el backend intenta la conexión con el medidor por el
+ *   transporte configurado (serial o Ethernet) y responde si se logró.
  * - "Sincronizar": el backend conecta y envía al medidor la trama de
  *   sincronización (Sincronizar de la DLL con el punto configurado en el
  *   servidor) para poder solicitarle datos.
@@ -74,7 +74,7 @@ export default function ConexionMedidor({ medidor }) {
   }
 
   const conectar = () =>
-    ejecutar('conectar', conectarMedidor, `Conectando con el medidor ${formatoDirRed(medidor.dirRed)} por puerto serial…`)
+    ejecutar('conectar', conectarMedidor, `Conectando con el medidor ${formatoDirRed(medidor.dirRed)}…`)
 
   const sincronizar = () =>
     ejecutar('sincronizar', sincronizarMedidor, `Enviando trama de sincronización al medidor ${formatoDirRed(medidor.dirRed)}…`)
@@ -115,8 +115,8 @@ export default function ConexionMedidor({ medidor }) {
       )}
 
       <p className="mt-2 text-xs text-slate-500">
-        La conexión es por puerto serial. El puerto COM, la velocidad y el timeout los toma el servidor de su
-        configuración. "Sincronizar" conecta y envía al medidor la trama de sincronización para poder solicitarle datos.
+        La conexión usa el transporte (serial o Ethernet) de la configuración de comunicaciones del servidor; con
+        Ethernet se conecta a la dirección IP registrada del medidor. "Sincronizar" conecta y envía al medidor la trama de sincronización para poder solicitarle datos.
       </p>
 
       {estado && (
