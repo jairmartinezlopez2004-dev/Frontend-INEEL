@@ -1,7 +1,7 @@
 /**
  * medidoresService.js
  * ---------------------------------------------------------------------------
- * Funciones de acceso al WebService relacionadas con los medidores QP.
+ * Funciones de acceso al WebService relacionadas con los medidores PQ.
  * (La configuración de comunicaciones está en configuracionComsService.js.)
  *
  * Rol en el sistema:
@@ -12,8 +12,11 @@
  *   GET  /ControladorRF[/{id}] -> cada controlador trae su lista `medidores`
  *                                 (no existe un GET propio de medidores; ver
  *                                 controladoresRFService.js, que usa parsearMedidor)
- *   POST /MedidoresQP          -> alta   (Administrador)
- *   PUT  /MedidoresQP/{id}     -> edición (Administrador; 404 si no existe)
+ *   POST /MedidoresPQ          -> alta   (Administrador)
+ *   PUT  /MedidoresPQ/{id}     -> edición (Administrador; 404 si no existe)
+ * Desde el backend 2233117 (base MedicionPQ, tabla MedidorPQ) el alta y la
+ * edición también piden `fases` (1 a 3) y `puerto` (1 a 65535; con Ethernet
+ * es el puerto TCP al que se conecta la API).
  * Cada medidor pertenece a un único controlador RF (`idCtrlRF`), que debe
  * existir; si no, o si el estado no está en el catálogo, el backend responde 400.
  */
@@ -21,11 +24,14 @@ import { apiPost, apiPut } from './api'
 
 // Rutas del WebService usadas en este módulo (relativas a la URL base).
 const RUTAS = {
-  medidores: '/MedidoresQP',
+  medidores: '/MedidoresPQ',
 }
 
-// Límites de longitud de la tabla MedidorQP (varchar en la base de datos).
-export const LIMITES = { dirRF: 20, descripcion: 80, dirIP: 20 }
+// Límites de la tabla MedidorPQ (longitud de los varchar y rangos numéricos).
+export const LIMITES = { dirRF: 20, descripcion: 100, dirIP: 20 }
+export const PUERTO_MIN = 1
+export const PUERTO_MAX = 65535
+export const FASES_MEDIDOR = [1, 2, 3]
 
 // Catálogo de estados (`edo`) de medidores y controladores RF que acepta el
 // backend; cualquier otro valor da 400. No hay eliminación física: para dar
@@ -57,11 +63,13 @@ export function parsearMedidor(m, controlador) {
     descripcion: m.descripcion,
     edo: m.edo,
     dirIP: m.dirIP,
+    fases: m.fases,
+    puerto: m.puerto,
   }
 }
 
 /** Cuerpo que esperan el POST y el PUT. */
-function aCuerpo({ idCtrlRF, dirRed, dirRF, descripcion, edo, dirIP }) {
+function aCuerpo({ idCtrlRF, dirRed, dirRF, descripcion, edo, dirIP, fases, puerto }) {
   return {
     idCtrlRF,
     dirRed,
@@ -69,19 +77,21 @@ function aCuerpo({ idCtrlRF, dirRed, dirRF, descripcion, edo, dirIP }) {
     descripcion: descripcion.trim(),
     edo,
     dirIP: dirIP.trim(),
+    fases,
+    puerto,
   }
 }
 
 /**
- * Registra un medidor QP (solo Administrador).
- * @param {{ idCtrlRF: number, dirRed: number, dirRF: string, descripcion: string, edo: number, dirIP: string }} datos
+ * Registra un medidor PQ (solo Administrador).
+ * @param {{ idCtrlRF: number, dirRed: number, dirRF: string, descripcion: string, edo: number, dirIP: string, fases: number, puerto: number }} datos
  */
 export async function crearMedidor(datos) {
   return parsearMedidor(await apiPost(RUTAS.medidores, aCuerpo(datos)))
 }
 
 /**
- * Actualiza todos los campos editables de un medidor QP (solo Administrador).
+ * Actualiza todos los campos editables de un medidor PQ (solo Administrador).
  * @param {number} id - idMedidor.
  * @param {object} datos - Mismos campos que crearMedidor.
  */

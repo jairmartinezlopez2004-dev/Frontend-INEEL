@@ -9,10 +9,10 @@
  * Endpoints:
  *   GET  /ControladorRF       -> lista de controladores (cualquier usuario)
  *   GET  /ControladorRF/{id}  -> detalle (404 si no existe)
- *   POST /ControladorRF       -> alta { numSerie, dirIP, nombre, edo }   (Administrador)
+ *   POST /ControladorRF       -> alta { numSerie, dirIP, puerto, nombre, edo } (Administrador)
  *   PUT  /ControladorRF/{id}  -> edición, mismos campos                  (Administrador)
  *
- * Los GET incluyen `medidores` (los medidores QP asociados), que se
+ * Los GET incluyen `medidores` (los medidores PQ asociados), que se
  * normalizan con parsearMedidor de medidoresService.js. El backend no tiene
  * endpoint para eliminar controladores: la baja se hace editando con
  * `edo` = 0. `edo` usa el mismo catálogo que los medidores (ESTADOS_EQUIPO
@@ -25,7 +25,8 @@ import { parsearMedidor } from './medidoresService'
 const RUTA = '/ControladorRF'
 
 // Límites de longitud de la tabla ControladorRF (varchar en la base de datos).
-export const LIMITES = { numSerie: 20, dirIP: 20, nombre: 50 }
+// El puerto TCP (1 a 65535) usa PUERTO_MIN / PUERTO_MAX de medidoresService.js.
+export const LIMITES = { numSerie: 20, dirIP: 20, nombre: 100 }
 
 /** Normaliza un controlador del backend a la forma que usa la UI. */
 function parsearControlador(c) {
@@ -33,6 +34,7 @@ function parsearControlador(c) {
     id: c.idCtrlRF,
     numSerie: c.numSerie,
     dirIP: c.dirIP,
+    puerto: c.puerto,
     nombre: c.nombre,
     edo: c.edo,
     medidores: (c.medidores ?? [])
@@ -42,8 +44,8 @@ function parsearControlador(c) {
 }
 
 /** Cuerpo que esperan el POST y el PUT. */
-function aCuerpo({ numSerie, dirIP, nombre, edo }) {
-  return { numSerie: numSerie.trim(), dirIP: dirIP.trim(), nombre: nombre.trim(), edo }
+function aCuerpo({ numSerie, dirIP, puerto, nombre, edo }) {
+  return { numSerie: numSerie.trim(), dirIP: dirIP.trim(), puerto, nombre: nombre.trim(), edo }
 }
 
 /**
@@ -66,7 +68,7 @@ export async function obtenerControladorRF(id, { signal } = {}) {
 
 /**
  * Registra un controlador RF (solo Administrador).
- * @param {{ numSerie: string, dirIP: string, nombre: string, edo: number }} datos
+ * @param {{ numSerie: string, dirIP: string, puerto: number, nombre: string, edo: number }} datos
  * @returns {Promise<object>} Controlador creado.
  */
 export async function crearControladorRF(datos) {
@@ -76,7 +78,7 @@ export async function crearControladorRF(datos) {
 /**
  * Actualiza un controlador RF existente (solo Administrador).
  * @param {number} id
- * @param {{ numSerie: string, dirIP: string, nombre: string, edo: number }} datos
+ * @param {{ numSerie: string, dirIP: string, puerto: number, nombre: string, edo: number }} datos
  * @returns {Promise<object>} Controlador actualizado.
  */
 export async function actualizarControladorRF(id, datos) {

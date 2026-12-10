@@ -1,12 +1,14 @@
 /**
  * FormularioMedidor.jsx
  * ---------------------------------------------------------------------------
- * Formulario de alta / edición de un medidor QP (solo Administrador).
+ * Formulario de alta / edición de un medidor PQ (solo Administrador).
  *
  * Rol en el sistema:
  * - Se abre con "+ Nuevo medidor" o "Editar" desde el detalle de un
  *   controlador (DetalleControlador).
- * - Envía POST /MedidoresQP (alta) o PUT /MedidoresQP/{id} (edición).
+ * - Envía POST /MedidoresPQ (alta) o PUT /MedidoresPQ/{id} (edición).
+ * - Pide también las fases (1 a 3) y el puerto TCP (1 a 65535), obligatorios
+ *   desde el backend 2233117; con Ethernet la API se conecta a dirIP:puerto.
  * - Cada medidor pertenece a un controlador RF, que se elige de la lista de
  *   controladores existentes; el estado se elige del catálogo del backend.
  * - Valida con reglas propias (utils/validaciones.js) antes de enviar; los
@@ -15,12 +17,15 @@
 import { useState } from 'react'
 import {
   LIMITES,
+  PUERTO_MIN,
+  PUERTO_MAX,
+  FASES_MEDIDOR,
   ESTADOS_EQUIPO,
   crearMedidor,
   actualizarMedidor,
 } from '../../../services/medidoresService'
 import { useValidacion } from '../../../hooks/useValidacion'
-import { validarTexto, validarIP } from '../../../utils/validaciones'
+import { validarTexto, validarIP, validarEntero } from '../../../utils/validaciones'
 import { formatoDirRed, leerDirRed, validarDirRed } from '../../../utils/direccionRed'
 import CampoFormulario from '../../common/CampoFormulario'
 import { claseControl } from '../../common/clasesFormulario'
@@ -36,6 +41,8 @@ const VALIDADORES = {
   dirRed: validarDirRed,
   dirRF: (v) => validarTexto(v, { nombre: 'La dirección RF', maximo: LIMITES.dirRF, femenino: true }),
   dirIP: validarIP,
+  puerto: (v) => validarEntero(v, { nombre: 'El puerto', minimo: PUERTO_MIN, maximo: PUERTO_MAX }),
+  fases: (v) => (v === '' ? 'Elige el número de fases del medidor.' : null),
   edo: (v) => (v === '' ? 'Elige el estado del medidor.' : null),
 }
 
@@ -64,6 +71,8 @@ export default function FormularioMedidor({
           dirRed: formatoDirRed(medidor.dirRed),
           dirRF: medidor.dirRF,
           dirIP: medidor.dirIP,
+          puerto: medidor.puerto ? String(medidor.puerto) : '',
+          fases: medidor.fases ? String(medidor.fases) : '',
           edo: String(medidor.edo),
         }
       : {
@@ -79,6 +88,8 @@ export default function FormularioMedidor({
           dirRed: '',
           dirRF: '',
           dirIP: '',
+          puerto: '',
+          fases: '3',
           edo: '10',
         },
   )
@@ -106,6 +117,8 @@ export default function FormularioMedidor({
       idCtrlRF: Number(form.idCtrlRF),
       // La API recibe el número; en pantalla se escribe en hexadecimal.
       dirRed: leerDirRed(form.dirRed),
+      puerto: Number(form.puerto),
+      fases: Number(form.fases),
       edo: Number(form.edo),
     }
     try {
@@ -199,6 +212,32 @@ export default function FormularioMedidor({
             placeholder="192.168.1.25"
             {...propsDe('dirIP', 'font-mono')}
           />
+        </CampoFormulario>
+
+        <CampoFormulario
+          id="medidor-puerto"
+          etiqueta="Puerto"
+          error={errorDe('puerto')}
+          ayuda={`Puerto TCP del medidor, de ${PUERTO_MIN} a ${PUERTO_MAX} (se usa con Ethernet).`}
+        >
+          <input
+            type="text"
+            inputMode="numeric"
+            maxLength={5}
+            placeholder="5000"
+            {...propsDe('puerto', 'font-mono')}
+          />
+        </CampoFormulario>
+
+        <CampoFormulario id="medidor-fases" etiqueta="Fases" error={errorDe('fases')}>
+          <select {...propsDe('fases')}>
+            {form.fases === '' && <option value="">Selecciona las fases…</option>}
+            {FASES_MEDIDOR.map((f) => (
+              <option key={f} value={f}>
+                {f === 1 ? '1 fase' : `${f} fases`}
+              </option>
+            ))}
+          </select>
         </CampoFormulario>
 
         <CampoFormulario id="medidor-edo" etiqueta="Estado" error={errorDe('edo')}>
